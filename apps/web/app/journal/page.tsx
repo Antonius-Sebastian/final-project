@@ -1,5 +1,5 @@
-import { JournalSection } from "@/components/sections/journal-section";
+import { JournalScreen } from "@/components/board/account";
 
 export default function JournalPage() {
-  return <JournalSection />;
+  return <JournalScreen />;
 }

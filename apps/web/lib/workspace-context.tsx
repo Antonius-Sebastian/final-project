@@ -58,6 +58,15 @@ type WorkspaceValue = {
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
 
+async function errorDetail(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: string };
+    return body.detail ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [symbol, setSymbol] = useState("");
@@ -96,9 +105,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setMarketPending(true);
     const response = await fetch("/api/market/selected");
     if (!response.ok) {
-      const body = (await response.json()) as { detail?: string };
       setMarket(null);
-      setMarketError(body.detail ?? "Could not load market data.");
+      setMarketError(await errorDetail(response, "Could not load market data."));
       setMarketPending(false);
       return;
     }
@@ -118,9 +126,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setContextPending(true);
     const response = await fetch("/api/context/selected");
     if (!response.ok) {
-      const body = (await response.json()) as { detail?: string };
       setContext(null);
-      setContextError(body.detail ?? "Could not load asset context.");
+      setContextError(await errorDetail(response, "Could not load asset context."));
       setContextPending(false);
       return;
     }
@@ -143,9 +150,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!response.ok) {
-      const body = (await response.json()) as { detail?: string };
       setAnalysis(null);
-      setAnalysisError(body.detail ?? "Could not load the analysis.");
+      setAnalysisError(await errorDetail(response, "Could not load the analysis."));
       return;
     }
     const body = (await response.json()) as Analysis;
@@ -157,8 +163,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setJournalPending(true);
     const response = await fetch("/api/journal");
     if (!response.ok) {
-      const body = (await response.json()) as { detail?: string };
-      setJournalError(body.detail ?? "Could not load the journal.");
+      setJournalError(await errorDetail(response, "Could not load the journal."));
       setJournalPending(false);
       return;
     }
@@ -193,9 +198,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!response.ok) {
-      const body = (await response.json()) as { detail?: string };
       setBacktest(null);
-      setBacktestError(body.detail ?? "Could not load the backtest.");
+      setBacktestError(await errorDetail(response, "Could not load the backtest."));
       setBacktestLoading(false);
       return;
     }
@@ -252,8 +256,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ symbol }),
       });
       if (!response.ok) {
-        const body = (await response.json()) as { detail?: string };
-        setError(body.detail ?? "Could not add that asset.");
+        setError(await errorDetail(response, "Could not add that asset."));
         return;
       }
       setSymbol("");
@@ -298,8 +301,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setPaperError("");
     const response = await fetch("/api/analysis/selected", { method: "POST" });
     if (!response.ok) {
-      const body = (await response.json()) as { detail?: string };
-      setAnalysisError(body.detail ?? "Could not run the debate.");
+      setAnalysisError(await errorDetail(response, "Could not run the debate."));
       setAnalysisPending(false);
       return;
     }
@@ -319,8 +321,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       method: "POST",
     });
     if (!response.ok) {
-      const body = (await response.json()) as { detail?: string };
-      setPaperError(body.detail ?? "Could not run the paper trade.");
+      setPaperError(await errorDetail(response, "Could not run the paper trade."));
       setPaperPending(false);
       return;
     }
@@ -343,8 +344,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ days }),
       });
       if (!response.ok) {
-        const body = (await response.json()) as { detail?: string };
-        setBacktestError(body.detail ?? "Could not run the backtest.");
+        setBacktestError(await errorDetail(response, "Could not run the backtest."));
         setBacktestPending(false);
         return;
       }

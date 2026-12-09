@@ -1,5 +1,5 @@
-import { WatchlistSection } from "@/components/sections/watchlist-section";
+import { redirect } from "next/navigation";
 
-export default function WatchlistPage() {
-  return <WatchlistSection />;
+export default function WatchlistRedirect() {
+  redirect("/");
 }

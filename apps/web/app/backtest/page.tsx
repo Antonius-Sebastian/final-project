@@ -1,5 +1,5 @@
-import { BacktestSection } from "@/components/sections/backtest-section";
+import { SelectedAssetRedirect } from "@/components/selected-asset-redirect";
 
-export default function BacktestPage() {
-  return <BacktestSection />;
+export default function BacktestRedirect() {
+  return <SelectedAssetRedirect />;
 }

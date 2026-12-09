@@ -13,29 +13,46 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { JOURNEY } from "@/lib/journey";
-
-const PAGE_SUMMARY: Record<string, string> = {
-  "/watchlist": "Add the assets you care about, then select one.",
-  "/brief":
-    "Read the selected asset’s market snapshot, sentiment, and headlines.",
-  "/analysis":
-    "Run the four-agent debate (bullish, bearish, trader, risk-management), then read the recommendation, risk constraints, and transcript.",
-  "/paper":
-    "Simulate the latest recommendation with virtual cash. This never places a live order.",
-  "/journal": "Review past analyses, recommendations, and paper trades.",
-  "/backtest":
-    "Replay recorded paper trades against daily closes, compared with buy-and-hold for the same asset and period.",
-};
 
 const FLOW = [
-  "Add an asset to the watchlist and select it.",
-  "Read its brief.",
-  "Run the four-agent analysis.",
-  "Paper trade the recommendation.",
-  "Review the journal.",
-  "Backtest against buy-and-hold.",
+  "Add an asset on the dashboard. Choosing it loads the live price, sentiment, and headlines in the preview.",
+  "Open the full detail page for that asset.",
+  "Run the four-agent debate: bullish, bearish, trader, then risk-management.",
+  "Record a paper trade if you want a simulated execution of the recommendation.",
+  "Review the journal and the paper account.",
+  "Run a backtest against buy-and-hold for the same asset and window.",
 ] as const;
+
+const PAGES: { href: string | null; label: string; summary: string }[] = [
+  {
+    href: "/",
+    label: "Dashboard",
+    summary:
+      "Add and remove assets. The list stays on screen with a preview: price, 24-hour change, a 7-day line, sentiment, the latest recommendation, paper position, and a headline teaser.",
+  },
+  {
+    href: null,
+    label: "Asset detail",
+    summary:
+      "Open an asset from the dashboard. The page holds the brief, the debate, the paper trade, journal entries for that asset, and the backtest. The address is /assets/ followed by the symbol.",
+  },
+  {
+    href: "/journal",
+    label: "Journal",
+    summary: "Past analyses and recommendations across every asset.",
+  },
+  {
+    href: "/account",
+    label: "Paper account",
+    summary:
+      "Virtual cash, open paper positions, and simulated executions. Nothing here places a live order.",
+  },
+  {
+    href: "/help",
+    label: "Help",
+    summary: "What this app is, and the order to follow for one asset.",
+  },
+];
 
 function Settle({ index, children }: { index: number; children: ReactNode }) {
   const reduceMotion = useReducedMotion();
@@ -61,7 +78,9 @@ export function HelpSection() {
       title="Help"
       description="Paper trading only. This is decision support and education, not financial advice."
       action={
-        <Button render={<Link href="/watchlist" />}>Start at watchlist</Button>
+        <Button nativeButton={false} render={<Link href="/" />}>
+          Open the dashboard
+        </Button>
       }
     >
       <div className="flex flex-col gap-4">
@@ -70,13 +89,15 @@ export function HelpSection() {
             <CardHeader>
               <CardTitle>What this is</CardTitle>
               <CardDescription>
-                A workspace for one selected asset. It records a simulated
-                paper trade and a backtest.
+                A workspace for the assets you track. One selected asset drives
+                the live brief, the debate, and the paper trade.
               </CardDescription>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
               No live orders, no real funds, and no financial advice. You keep
-              the final decision.
+              the final decision. Older addresses such as /watchlist, /brief,
+              /analysis, /paper, and /backtest open the dashboard or the
+              selected asset.
             </CardContent>
           </Card>
         </Settle>
@@ -86,8 +107,8 @@ export function HelpSection() {
             <CardHeader>
               <CardTitle>Suggested flow</CardTitle>
               <CardDescription>
-                Follow one asset in this order. The journey rail can open any
-                step.
+                Follow one asset in this order. Dashboard, Journal, Paper
+                account, and Help stay in the header.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -110,27 +131,25 @@ export function HelpSection() {
             <CardHeader>
               <CardTitle>Pages</CardTitle>
               <CardDescription>
-                Each step has one job. Help sits beside that journey.
+                The dashboard is home. The asset page holds the work for one
+                symbol.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <ul className="flex flex-col gap-3">
-                {JOURNEY.map((step) => (
-                  <li key={step.href} className="flex items-start gap-2 text-sm">
-                    <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[0.7rem] text-muted-foreground">
-                      {step.short}
-                    </span>
-                    <div>
+                {PAGES.map((page) => (
+                  <li key={page.label} className="text-sm">
+                    {page.href ? (
                       <Link
-                        href={step.href}
+                        href={page.href}
                         className="font-medium text-foreground no-underline hover:text-primary"
                       >
-                        {step.label}
+                        {page.label}
                       </Link>
-                      <p className="text-muted-foreground">
-                        {PAGE_SUMMARY[step.href]}
-                      </p>
-                    </div>
+                    ) : (
+                      <p className="font-medium text-foreground">{page.label}</p>
+                    )}
+                    <p className="text-muted-foreground">{page.summary}</p>
                   </li>
                 ))}
               </ul>

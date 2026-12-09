@@ -46,9 +46,9 @@ components:
 
 **Creative North Star: "Graphite Night"**
 
-Analysis Room is a calm operate surface for retail learners: one linear journey, restrained color, and familiar product controls. Expression lives in spacing, type weight, and the journey rail — not in costume chrome.
+Analysis Room is a calm operate surface for retail learners: a dashboard, one asset page, restrained color, and familiar product controls. Expression lives in spacing and type weight, not in costume chrome.
 
-The locked product default is **Graphite Night** (quiet charcoal ground, soft sky primary). Alternate themes remain available in the Theme picker for comparison; with no `localStorage` value, the app boots into Graphite Night.
+The locked product default is **Graphite Night** (quiet charcoal ground, soft sky primary). A sun/moon control in the header switches to **Graphite Day**, the light counterpart of the same tokens. With no `localStorage` value, the app boots into Graphite Night.
 
 **Key Characteristics:**
 - Multi-route journey: Watchlist → Brief → Analysis → Paper trade → Journal
@@ -79,11 +79,14 @@ Restrained neutrals plus one primary accent. Theme tokens map to shadcn CSS vari
 - **Ink** (#e8eaed) / **Muted** (#9aa3b2)
 - **Bullish** (#3dd68c) / **Bearish** (#f07178)
 
-### Alternate themes (picker)
-- **Clear Studio** — cool gray ground, teal primary
-- **Porcelain Ink** — near-white, indigo primary
-- **Evergreen Desk** — sage-tinted ground, forest primary
-- **Contrast Ledger** — high-contrast dark, emerald primary
+### Graphite Day (light)
+Same sky primary and the same cool gray family, with the night ground and ink swapped so text stays readable.
+- **Primary sky** (#6ea8fe), label (#0b1220)
+- **Ground** (#e8eaed): the night ink, used as the page background
+- **Raised card** (#f7f8fa)
+- **Ink** (#121418) / **Muted** (#5c6774)
+- **Border** (#c5ccd4)
+- **Bullish** (#178a52) / **Bearish** (#c23d48): the night signals, darkened so they read on the light ground
 
 ### Named Rules
 **The Accent Budget Rule.** Primary color is for current step, primary actions, and focus — not decoration.
@@ -104,7 +107,7 @@ Operate mode uses one family. Fixed rem scale; headings share Figtree with heavi
 
 ## Layout
 
-Centered shell `max-w-6xl`. Top brand row + Theme control + journey rail, then one page frame (title, short description, primary next action). Break gracefully under ~768px; journey rail wraps.
+Centered shell `max-w-6xl`. Top brand row, then Dashboard, Journal, Paper account, and Help, with the color-mode control at the far right. Break gracefully under ~768px; the header links wrap and the mode control stays at the right.
 
 ## Elevation & Depth
 
@@ -124,7 +127,7 @@ Library: Motion (`motion/react`).
 Built with shadcn/ui (Base UI primitives): Button, Card, Badge, Input, Label, Alert, Empty, Skeleton, Separator, Sheet, Tabs/Toggle where needed.
 
 ### Navigation
-Numbered journey rail with clear current step. Theme picker opens in a right Sheet (comparison only; default remains Graphite Night).
+Header links mark the current page. The color-mode control is an icon button after Help: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies it before first paint. Clearing storage returns to Graphite Night.
 
 ### Forms
 Label above input; destructive Alert for API errors; Empty for no assets.
@@ -136,7 +139,7 @@ Label above input; destructive Alert for API errors; Empty for no assets.
 - **Do** keep the educational / simulation disclaimer nearby.
 - **Do** advance the user with an explicit next-step CTA on each page.
 - **Do** use theme tokens (`bg-background`, `text-primary`, `text-bullish`) instead of raw color utilities.
-- **Do** boot Graphite Night when no theme is stored.
+- **Do** boot Graphite Night when no color mode is stored.
 
 ### Don't:
 - **Don't** revive the synoptic briefing / chart-navy / amber desk look.

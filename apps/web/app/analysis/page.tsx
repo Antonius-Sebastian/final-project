@@ -1,5 +1,5 @@
-import { AnalysisSection } from "@/components/sections/analysis-section";
+import { SelectedAssetRedirect } from "@/components/selected-asset-redirect";
 
-export default function AnalysisPage() {
-  return <AnalysisSection />;
+export default function AnalysisRedirect() {
+  return <SelectedAssetRedirect />;
 }
