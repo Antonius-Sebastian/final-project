@@ -8,7 +8,7 @@ Undecided items are listed in `docs/open-decisions.md`. Do not invent answers fo
 
 ## Users
 
-Primary: retail cryptocurrency investors and enthusiasts who want a balanced reading of an asset, not a raw data dump. Secondary: learners watching a bullish case and a bearish case being weighed. Institutional desks and high-frequency trading are out of audience.
+Primary: retail cryptocurrency investors and enthusiasts who want a balanced reading of an asset, not a raw data dump. Each person registers and signs in. Their watchlist, analyses, paper trades, and journal belong to that account. Secondary: learners watching a bullish case and a bearish case being weighed. Institutional desks and high-frequency trading are out of audience.
 
 ## Scope
 
@@ -29,7 +29,7 @@ The user keeps the final investment decision.
 
 ## Screens
 
-The current app is a dashboard plus one asset page. The header links are Dashboard, Journal, Paper account, and Help. A sun/moon control at the far right switches the theme. Graphite Night is the default. The sun switches to Graphite Day. The moon switches back.
+The current app is a dashboard plus one asset page. Sign in with email and password before the dashboard, journal, paper account, or an asset page. Help stays open without a session. Log out sits in the header, beside the theme control. There is no profile page and no password reset. The header links are Dashboard, Journal, Paper account, and Help. A sun/moon control at the far right switches the theme. Graphite Night is the default. The sun switches to Graphite Day. The moon switches back.
 
 1. **Dashboard** (`/`) — add, remove, and select assets. The list stays on screen beside a preview of the selected asset: live price and 24-hour change (CoinGecko), sentiment (CoinGecko community votes), headlines (Google News), the latest journal recommendation, and any paper position. The 7-day line in that preview is a labeled sample. Other rows show the symbol, the latest journal recommendation, and any paper position. They do not load live price, sentiment, or headlines. Opening an asset goes to `/assets/[symbol]`.
 2. **Asset** (`/assets/[symbol]`) — brief, debate, paper trade, journal entries for that asset, and backtest. The debate runs in order: bullish case, bearish case, rebuttals, trader synthesis, risk-management review. The recommendation shows the suggested action, reasoning, key bullish and bearish points, and the risk constraints (position size, stop, take-profit, risk-to-reward). The user can read the transcript and run a paper trade. A disclaimer states the educational and simulation limit. Backtest compares the recorded decisions with buy-and-hold for the same asset and window. Named metrics: return, win rate, maximum drawdown, approximate Sharpe ratio, trade count.

@@ -14,9 +14,9 @@ from api.analysis import (
 from api.connectors.news import NewsItem, default_news_connector
 from api.connectors.price import PriceQuote, default_price_connector
 from api.connectors.sentiment import SentimentSnapshot, default_sentiment_connector
-from api.db import connect
 from api.llm import LlmError, default_llm_client
 from api.main import app
+from tests.accounts import prepare_signed_in
 
 client = TestClient(app)
 
@@ -98,10 +98,7 @@ def _scripted_replies() -> list[str]:
 
 @pytest.fixture(autouse=True)
 def reset_state() -> None:
-    with connect() as conn:
-        conn.execute("DELETE FROM analysis_run")
-        conn.execute("DELETE FROM asset")
-        conn.commit()
+    prepare_signed_in(client)
     set_llm_client(default_llm_client)
     set_analysis_price_connector(default_price_connector)
     set_analysis_news_connector(default_news_connector)

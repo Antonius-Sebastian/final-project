@@ -14,13 +14,13 @@ from api.analysis import (
 from api.connectors.news import NewsItem, default_news_connector
 from api.connectors.price import PriceQuote, default_price_connector
 from api.connectors.sentiment import SentimentSnapshot, default_sentiment_connector
-from api.db import LOCAL_USER_ID, connect
 from api.llm import default_llm_client
 from api.main import app
 from api.paper_trades import (
     STARTING_CASH_USD,
     set_paper_trade_price_connector,
 )
+from tests.accounts import prepare_signed_in
 
 client = TestClient(app)
 
@@ -110,15 +110,7 @@ def _run_analysis(*, action: str = "buy", size: float = 10.0) -> None:
 
 @pytest.fixture(autouse=True)
 def reset_state() -> None:
-    with connect() as conn:
-        conn.execute("DELETE FROM paper_trade")
-        conn.execute("DELETE FROM analysis_run")
-        conn.execute("DELETE FROM asset")
-        conn.execute(
-            "UPDATE paper_account SET cash_usd = %s WHERE user_id = %s",
-            (STARTING_CASH_USD, LOCAL_USER_ID),
-        )
-        conn.commit()
+    prepare_signed_in(client)
     set_llm_client(default_llm_client)
     set_analysis_price_connector(default_price_connector)
     set_analysis_news_connector(default_news_connector)

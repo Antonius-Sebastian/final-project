@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.connectors.price import PriceLookupError, PriceQuote, default_price_connector
-from api.db import connect
 from api.main import app
 from api.market import set_price_connector
+from tests.accounts import prepare_signed_in
 
 client = TestClient(app)
 
@@ -27,9 +27,7 @@ class FixedPriceConnector:
 
 @pytest.fixture(autouse=True)
 def empty_watchlist_and_reset_connector() -> None:
-    with connect() as conn:
-        conn.execute("DELETE FROM asset")
-        conn.commit()
+    prepare_signed_in(client)
     set_price_connector(default_price_connector)
     yield
     set_price_connector(default_price_connector)

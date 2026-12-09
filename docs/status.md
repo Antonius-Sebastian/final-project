@@ -17,11 +17,11 @@ New features are welcome when they fit this project: multi-agent paper-trading d
 - [x] shadcn/ui and Motion.
 - [x] Help page at `/help`: what the app is, each page, and the suggested flow. Linked from the header. No interactive tour.
 - [x] GitHub Actions CI on push to `main` and on pull requests. Web installs with pnpm from the lockfile, then runs lint, typecheck, and build. API installs with uv from the lockfile, then runs ruff lint, format check, and package build. No API keys.
-- [x] `docs/product.md` and `DESIGN.md` describe the current app. `/` is the asset list plus preview. `/assets/[symbol]` holds the brief, debate, paper trade, journal entries for that asset, and backtest. Header links are Dashboard, Journal, Paper account, and Help, with the dark/light control at the far right. Graphite Night is the default. The sun/moon control switches to Graphite Day. Older routes redirect.
+- [x] Accounts. Register, log in, and log out with email and password. The API stores a scrypt hash and a server-side session. The browser keeps an HttpOnly session cookie. Watchlist, analysis, paper trades, journal, and backtests belong to the signed-in user. A new account starts at $10,000 virtual cash. Help stays available before sign-in. No profile page, password reset, or admin role. Rows that belonged to the old single local user are removed on startup because they had no password.
+- [x] `docs/product.md` and `DESIGN.md` describe the current app. `/` is the asset list plus preview. `/assets/[symbol]` holds the brief, debate, paper trade, journal entries for that asset, and backtest. Header links are Dashboard, Journal, Paper account, and Help, with the signed-in email and log out, then the dark/light control at the far right. Graphite Night is the default. The sun/moon control switches to Graphite Day. Older routes redirect.
 
 ## Already true
 
-- [x] Single local user. No login.
 - [x] No on-chain connector yet. The on-chain provider is still open.
 - [x] CoinGecko public API rate limits apply to price, sentiment, and backtest history.
 - [x] `.env` is not in git. API keys stay on the server. `.env.example` may be committed.
@@ -49,11 +49,10 @@ Not current work. Do not treat these as the next implementation slice.
 
 Do not implement these now.
 
-- [ ] Auth
-  - Register, login, and logout.
+- [ ] Auth extras
   - Change password.
   - Forgot password and reset password.
-  - Today is still one local user. How accounts work is not chosen yet.
+  - Register, login, and logout are done (see Done).
 - [ ] User settings / profile page
   - A page for the signed-in user’s own settings.
   - Not started. Depends on auth.

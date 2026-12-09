@@ -4,7 +4,8 @@ import psycopg
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from api.db import LOCAL_USER_ID, connect
+from api.auth import UserId
+from api.db import connect
 
 router = APIRouter(tags=["watchlist"])
 
@@ -36,7 +37,7 @@ def _normalize(symbol: str) -> str:
 
 
 @router.get("/watchlist")
-def list_watchlist() -> WatchlistOut:
+def list_watchlist(user_id: UserId) -> WatchlistOut:
     try:
         with connect() as conn:
             rows = conn.execute(
@@ -46,7 +47,7 @@ def list_watchlist() -> WatchlistOut:
                 WHERE user_id = %s
                 ORDER BY id
                 """,
-                (LOCAL_USER_ID,),
+                (user_id,),
             ).fetchall()
     except psycopg.OperationalError:
         raise HTTPException(
@@ -57,7 +58,7 @@ def list_watchlist() -> WatchlistOut:
 
 
 @router.post("/watchlist", status_code=201)
-def add_asset(body: AddAsset) -> AssetOut:
+def add_asset(body: AddAsset, user_id: UserId) -> AssetOut:
     symbol = _normalize(body.symbol)
     try:
         with connect() as conn:
@@ -67,7 +68,7 @@ def add_asset(body: AddAsset) -> AssetOut:
                 VALUES (%s, %s)
                 RETURNING id, symbol, selected
                 """,
-                (LOCAL_USER_ID, symbol),
+                (user_id, symbol),
             ).fetchone()
             conn.commit()
     except psycopg.errors.UniqueViolation:
@@ -86,11 +87,11 @@ def add_asset(body: AddAsset) -> AssetOut:
 
 
 @router.post("/watchlist/{asset_id}/select")
-def select_asset(asset_id: int) -> AssetOut:
+def select_asset(asset_id: int, user_id: UserId) -> AssetOut:
     try:
         with connect() as conn:
             conn.execute(
-                "UPDATE asset SET selected = false WHERE user_id = %s", (LOCAL_USER_ID,)
+                "UPDATE asset SET selected = false WHERE user_id = %s", (user_id,)
             )
             row = conn.execute(
                 """
@@ -99,7 +100,7 @@ def select_asset(asset_id: int) -> AssetOut:
                 WHERE id = %s AND user_id = %s
                 RETURNING id, symbol, selected
                 """,
-                (asset_id, LOCAL_USER_ID),
+                (asset_id, user_id),
             ).fetchone()
             if row is None:
                 conn.rollback()
@@ -116,7 +117,7 @@ def select_asset(asset_id: int) -> AssetOut:
 
 
 @router.delete("/watchlist/{asset_id}", status_code=204)
-def remove_asset(asset_id: int) -> None:
+def remove_asset(asset_id: int, user_id: UserId) -> None:
     try:
         with connect() as conn:
             row = conn.execute(
@@ -125,7 +126,7 @@ def remove_asset(asset_id: int) -> None:
                 WHERE id = %s AND user_id = %s
                 RETURNING id
                 """,
-                (asset_id, LOCAL_USER_ID),
+                (asset_id, user_id),
             ).fetchone()
             if row is None:
                 conn.rollback()

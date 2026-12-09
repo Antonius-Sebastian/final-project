@@ -9,12 +9,13 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from api.analysis import get_latest_analysis
+from api.auth import UserId
 from api.connectors.price import (
     PriceConnector,
     PriceLookupError,
     default_price_connector,
 )
-from api.db import LOCAL_USER_ID, connect
+from api.db import connect
 from api.debate import DISCLAIMER, Recommendation
 
 router = APIRouter(tags=["paper-trades"])
@@ -52,7 +53,7 @@ class PaperTradeListOut(BaseModel):
     trades: list[PaperTradeOut]
 
 
-def _selected_symbol() -> str:
+def _selected_symbol(user_id: int) -> str:
     try:
         with connect() as conn:
             row = conn.execute(
@@ -61,7 +62,7 @@ def _selected_symbol() -> str:
                 FROM asset
                 WHERE user_id = %s AND selected = true
                 """,
-                (LOCAL_USER_ID,),
+                (user_id,),
             ).fetchone()
     except psycopg.OperationalError:
         raise HTTPException(
@@ -82,7 +83,7 @@ def _position_size_percent(rec: Recommendation) -> float:
     return float(rec.position_size_percent)
 
 
-def _open_quantity(conn: psycopg.Connection, symbol: str) -> float:
+def _open_quantity(conn: psycopg.Connection, user_id: int, symbol: str) -> float:
     row = conn.execute(
         """
         SELECT COALESCE(
@@ -98,19 +99,19 @@ def _open_quantity(conn: psycopg.Connection, symbol: str) -> float:
         FROM paper_trade
         WHERE user_id = %s AND symbol = %s AND status = 'open'
         """,
-        (LOCAL_USER_ID, symbol),
+        (user_id, symbol),
     ).fetchone()
     return float(row["qty"]) if row is not None else 0.0
 
 
-def _account_cash(conn: psycopg.Connection) -> float:
+def _account_cash(conn: psycopg.Connection, user_id: int) -> float:
     row = conn.execute(
         """
         SELECT cash_usd
         FROM paper_account
         WHERE user_id = %s
         """,
-        (LOCAL_USER_ID,),
+        (user_id,),
     ).fetchone()
     if row is None:
         conn.execute(
@@ -118,20 +119,20 @@ def _account_cash(conn: psycopg.Connection) -> float:
             INSERT INTO paper_account (user_id, cash_usd)
             VALUES (%s, %s)
             """,
-            (LOCAL_USER_ID, STARTING_CASH_USD),
+            (user_id, STARTING_CASH_USD),
         )
         return STARTING_CASH_USD
     return float(row["cash_usd"])
 
 
-def _set_cash(conn: psycopg.Connection, cash_usd: float) -> None:
+def _set_cash(conn: psycopg.Connection, user_id: int, cash_usd: float) -> None:
     conn.execute(
         """
         UPDATE paper_account
         SET cash_usd = %s, updated_at = now()
         WHERE user_id = %s
         """,
-        (cash_usd, LOCAL_USER_ID),
+        (cash_usd, user_id),
     )
 
 
@@ -155,10 +156,10 @@ def _row_to_out(row: dict, cash_usd_after: float) -> PaperTradeOut:
 
 
 @router.get("/paper-trades")
-def list_paper_trades() -> PaperTradeListOut:
+def list_paper_trades(user_id: UserId) -> PaperTradeListOut:
     try:
         with connect() as conn:
-            cash = _account_cash(conn)
+            cash = _account_cash(conn, user_id)
             rows = conn.execute(
                 """
                 SELECT
@@ -169,7 +170,7 @@ def list_paper_trades() -> PaperTradeListOut:
                 WHERE user_id = %s
                 ORDER BY id DESC
                 """,
-                (LOCAL_USER_ID,),
+                (user_id,),
             ).fetchall()
             conn.commit()
     except psycopg.OperationalError:
@@ -184,9 +185,9 @@ def list_paper_trades() -> PaperTradeListOut:
 
 
 @router.post("/paper-trades/selected", status_code=201)
-def run_selected_paper_trade() -> PaperTradeOut:
-    selected = _selected_symbol().upper()
-    latest = get_latest_analysis()
+def run_selected_paper_trade(user_id: UserId) -> PaperTradeOut:
+    selected = _selected_symbol(user_id).upper()
+    latest = get_latest_analysis(user_id)
     if latest is None:
         raise HTTPException(
             status_code=404,
@@ -223,7 +224,7 @@ def run_selected_paper_trade() -> PaperTradeOut:
 
     try:
         with connect() as conn:
-            cash = _account_cash(conn)
+            cash = _account_cash(conn, user_id)
             action = rec.action
             quantity = 0.0
             notional = 0.0
@@ -243,7 +244,7 @@ def run_selected_paper_trade() -> PaperTradeOut:
                 new_cash = cash - notional
                 status = "open"
             elif action == "sell":
-                held = _open_quantity(conn, selected)
+                held = _open_quantity(conn, user_id, selected)
                 if held <= 0:
                     raise HTTPException(
                         status_code=400,
@@ -262,7 +263,7 @@ def run_selected_paper_trade() -> PaperTradeOut:
                     detail=f"Unsupported recommendation action: {action}",
                 )
 
-            _set_cash(conn, new_cash)
+            _set_cash(conn, user_id, new_cash)
             row = conn.execute(
                 """
                 INSERT INTO paper_trade (
@@ -281,7 +282,7 @@ def run_selected_paper_trade() -> PaperTradeOut:
                     recommendation_rationale, status, disclaimer, created_at
                 """,
                 (
-                    LOCAL_USER_ID,
+                    user_id,
                     selected,
                     action,
                     entry_price,

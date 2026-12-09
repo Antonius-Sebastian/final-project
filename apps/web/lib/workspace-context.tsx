@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { useAuth } from "@/lib/auth-context";
+
 import type {
   Analysis,
   Asset,
@@ -68,6 +70,14 @@ async function errorDetail(response: Response, fallback: string): Promise<string
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const { user, ready, noteSignedOut } = useAuth();
+  const fetchApi = useCallback(async (input: string, init?: RequestInit) => {
+    const response = await fetch(input, init);
+    if (response.status === 401) {
+      noteSignedOut();
+    }
+    return response;
+  }, [noteSignedOut]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [symbol, setSymbol] = useState("");
   const [error, setError] = useState("");
@@ -103,7 +113,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
     setMarketPending(true);
-    const response = await fetch("/api/market/selected");
+    const response = await fetchApi("/api/market/selected");
     if (!response.ok) {
       setMarket(null);
       setMarketError(await errorDetail(response, "Could not load market data."));
@@ -114,7 +124,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setMarket(body);
     setMarketError("");
     setMarketPending(false);
-  }, []);
+  }, [fetchApi]);
 
   const refreshContext = useCallback(async (selectedAsset: Asset | undefined) => {
     if (!selectedAsset) {
@@ -124,7 +134,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
     setContextPending(true);
-    const response = await fetch("/api/context/selected");
+    const response = await fetchApi("/api/context/selected");
     if (!response.ok) {
       setContext(null);
       setContextError(await errorDetail(response, "Could not load asset context."));
@@ -135,7 +145,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setContext(body);
     setContextError("");
     setContextPending(false);
-  }, []);
+  }, [fetchApi]);
 
   const refreshAnalysis = useCallback(async (selectedAsset: Asset | undefined) => {
     if (!selectedAsset) {
@@ -143,7 +153,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setAnalysisError("");
       return;
     }
-    const response = await fetch("/api/analysis/selected");
+    const response = await fetchApi("/api/analysis/selected");
     if (response.status === 404) {
       setAnalysis(null);
       setAnalysisError("");
@@ -157,11 +167,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const body = (await response.json()) as Analysis;
     setAnalysis(body);
     setAnalysisError("");
-  }, []);
+  }, [fetchApi]);
 
   const refreshJournal = useCallback(async () => {
     setJournalPending(true);
-    const response = await fetch("/api/journal");
+    const response = await fetchApi("/api/journal");
     if (!response.ok) {
       setJournalError(await errorDetail(response, "Could not load the journal."));
       setJournalPending(false);
@@ -177,7 +187,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setPaperTrades(body.paper_trades);
     setJournalError("");
     setJournalPending(false);
-  }, []);
+  }, [fetchApi]);
 
   const refreshBacktest = useCallback(async (selectedAsset: Asset | undefined) => {
     if (!selectedAsset) {
@@ -190,7 +200,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       current?.symbol === selectedAsset.symbol ? current : null,
     );
     setBacktestLoading(true);
-    const response = await fetch("/api/backtests/selected");
+    const response = await fetchApi("/api/backtests/selected");
     if (response.status === 404) {
       setBacktest(null);
       setBacktestError("");
@@ -207,7 +217,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setBacktest(body);
     setBacktestError("");
     setBacktestLoading(false);
-  }, []);
+  }, [fetchApi]);
 
   const applyList = useCallback(
     async (response: Response) => {
@@ -237,20 +247,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/watchlist");
+    const response = await fetchApi("/api/watchlist");
+    if (response.status === 401) {
+      return;
+    }
     await applyList(response);
-  }, [applyList]);
+  }, [applyList, fetchApi]);
 
   useEffect(() => {
-    // Mount-only bootstrap of watchlist-backed workspace state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional fetch on mount
+    if (!ready || !user) {
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load this account's watchlist
     void refresh();
-  }, [refresh]);
+  }, [ready, user, refresh]);
 
   const addAsset = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      const response = await fetch("/api/watchlist", {
+      const response = await fetchApi("/api/watchlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ symbol }),
@@ -262,12 +277,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setSymbol("");
       await refresh();
     },
-    [refresh, symbol],
+    [refresh, symbol, fetchApi],
   );
 
   const selectAsset = useCallback(
     async (id: number) => {
-      const response = await fetch(`/api/watchlist/${id}/select`, {
+      const response = await fetchApi(`/api/watchlist/${id}/select`, {
         method: "POST",
       });
       if (!response.ok) {
@@ -276,19 +291,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
       await refresh();
     },
-    [refresh],
+    [refresh, fetchApi],
   );
 
   const removeAsset = useCallback(
     async (id: number) => {
-      const response = await fetch(`/api/watchlist/${id}`, { method: "DELETE" });
+      const response = await fetchApi(`/api/watchlist/${id}`, { method: "DELETE" });
       if (!response.ok) {
         setError("Could not remove that asset.");
         return;
       }
       await refresh();
     },
-    [refresh],
+    [refresh, fetchApi],
   );
 
   const runDebate = useCallback(async () => {
@@ -299,7 +314,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setAnalysisError("");
     setLatestPaperTrade(null);
     setPaperError("");
-    const response = await fetch("/api/analysis/selected", { method: "POST" });
+    const response = await fetchApi("/api/analysis/selected", { method: "POST" });
     if (!response.ok) {
       setAnalysisError(await errorDetail(response, "Could not run the debate."));
       setAnalysisPending(false);
@@ -309,7 +324,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setAnalysis(body);
     setAnalysisPending(false);
     await refreshJournal();
-  }, [assets, refreshJournal]);
+  }, [assets, refreshJournal, fetchApi]);
 
   const runPaperTrade = useCallback(async () => {
     if (!analysis) {
@@ -317,7 +332,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     setPaperPending(true);
     setPaperError("");
-    const response = await fetch("/api/paper-trades/selected", {
+    const response = await fetchApi("/api/paper-trades/selected", {
       method: "POST",
     });
     if (!response.ok) {
@@ -329,7 +344,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setLatestPaperTrade(body);
     setPaperPending(false);
     await refreshJournal();
-  }, [analysis, refreshJournal]);
+  }, [analysis, refreshJournal, fetchApi]);
 
   const runBacktest = useCallback(
     async (days: number) => {
@@ -338,7 +353,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
       setBacktestPending(true);
       setBacktestError("");
-      const response = await fetch("/api/backtests/selected", {
+      const response = await fetchApi("/api/backtests/selected", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ days }),
@@ -352,7 +367,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setBacktest(body);
       setBacktestPending(false);
     },
-    [assets],
+    [assets, fetchApi],
   );
 
   const selected = assets.find((asset) => asset.selected);

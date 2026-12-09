@@ -2,17 +2,15 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from api.db import connect
 from api.main import app
+from tests.accounts import prepare_signed_in
 
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def empty_watchlist() -> None:
-    with connect() as conn:
-        conn.execute("DELETE FROM asset")
-        conn.commit()
+    prepare_signed_in(client)
 
 
 def test_add_remove_and_select_one_asset() -> None:

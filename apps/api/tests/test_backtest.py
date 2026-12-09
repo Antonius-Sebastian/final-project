@@ -11,9 +11,10 @@ from api.connectors.price import (
     daily_closes_from_market_chart,
     daily_closes_from_samples,
 )
-from api.db import LOCAL_USER_ID, connect
+from api.db import connect
 from api.main import app
 from api.paper_trades import STARTING_CASH_USD
+from tests.accounts import prepare_signed_in, signed_in_user_id
 
 client = TestClient(app)
 
@@ -75,7 +76,7 @@ def _trade(
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
-                LOCAL_USER_ID,
+                signed_in_user_id(),
                 symbol,
                 action,
                 price,
@@ -95,7 +96,7 @@ def _cash() -> float:
     with connect() as conn:
         row = conn.execute(
             "SELECT cash_usd FROM paper_account WHERE user_id = %s",
-            (LOCAL_USER_ID,),
+            (signed_in_user_id(),),
         ).fetchone()
     assert row is not None
     return float(row["cash_usd"])
@@ -103,16 +104,7 @@ def _cash() -> float:
 
 @pytest.fixture(autouse=True)
 def reset_state():
-    with connect() as conn:
-        conn.execute("DELETE FROM backtest_run")
-        conn.execute("DELETE FROM paper_trade")
-        conn.execute("DELETE FROM analysis_run")
-        conn.execute("DELETE FROM asset")
-        conn.execute(
-            "UPDATE paper_account SET cash_usd = %s WHERE user_id = %s",
-            (STARTING_CASH_USD, LOCAL_USER_ID),
-        )
-        conn.commit()
+    prepare_signed_in(client)
     set_backtest_history_connector(CoinGeckoPriceConnector())
     yield
     set_backtest_history_connector(CoinGeckoPriceConnector())
@@ -178,7 +170,7 @@ def test_backtest_replays_trades_on_the_same_period_as_buy_and_hold() -> None:
     with connect() as conn:
         conn.execute(
             "UPDATE paper_account SET cash_usd = %s WHERE user_id = %s",
-            (8_000.0, LOCAL_USER_ID),
+            (8_000.0, signed_in_user_id()),
         )
         conn.commit()
 

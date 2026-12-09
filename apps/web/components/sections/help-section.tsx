@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 
 const FLOW = [
+  "Register or log in. Your watchlist, journal, and paper account stay on that login.",
   "Add an asset on the dashboard. Choosing it loads the live price, sentiment, and headlines in the preview.",
   "Open the full detail page for that asset.",
   "Run the four-agent debate: bullish, bearish, trader, then risk-management.",
@@ -95,7 +96,8 @@ export function HelpSection() {
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
               No live orders, no real funds, and no financial advice. You keep
-              the final decision. Older addresses such as /watchlist, /brief,
+              the final decision. Sign in so the watchlist and the paper
+              account stay yours. Older addresses such as /watchlist, /brief,
               /analysis, /paper, and /backtest open the dashboard or the
               selected asset.
             </CardContent>

@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
+from api.auth import UserId
 from api.connectors.news import (
     NewsConnector,
     NewsLookupError,
@@ -25,7 +26,7 @@ from api.connectors.sentiment import (
     SentimentLookupError,
     default_sentiment_connector,
 )
-from api.db import LOCAL_USER_ID, connect
+from api.db import connect
 from api.debate import AnalysisContext, DebateResult, Recommendation, run_debate
 from api.llm import LlmClient, LlmError, default_llm_client
 
@@ -35,7 +36,7 @@ _llm_client: LlmClient = default_llm_client
 _price_connector: PriceConnector = default_price_connector
 _news_connector: NewsConnector = default_news_connector
 _sentiment_connector: SentimentConnector = default_sentiment_connector
-_latest: DebateResult | None = None
+_latest: dict[int, DebateResult] = {}
 
 
 def set_llm_client(client: LlmClient) -> None:
@@ -59,12 +60,11 @@ def set_analysis_sentiment_connector(connector: SentimentConnector) -> None:
 
 
 def reset_latest_analysis() -> None:
-    global _latest
-    _latest = None
+    _latest.clear()
 
 
-def get_latest_analysis() -> DebateResult | None:
-    return _latest
+def get_latest_analysis(user_id: int) -> DebateResult | None:
+    return _latest.get(user_id)
 
 
 class DebateTurnOut(BaseModel):
@@ -96,7 +96,7 @@ class AnalysisOut(BaseModel):
     created_at: datetime | None = None
 
 
-def _selected_symbol() -> str:
+def _selected_symbol(user_id: int) -> str:
     try:
         with connect() as conn:
             row = conn.execute(
@@ -105,7 +105,7 @@ def _selected_symbol() -> str:
                 FROM asset
                 WHERE user_id = %s AND selected = true
                 """,
-                (LOCAL_USER_ID,),
+                (user_id,),
             ).fetchone()
     except psycopg.OperationalError:
         raise HTTPException(
@@ -249,7 +249,7 @@ def analysis_row_to_out(row: dict) -> AnalysisOut:
     )
 
 
-def _persist_analysis(result: DebateResult) -> tuple[int, datetime]:
+def _persist_analysis(user_id: int, result: DebateResult) -> tuple[int, datetime]:
     rec = result.recommendation
     try:
         with connect() as conn:
@@ -270,7 +270,7 @@ def _persist_analysis(result: DebateResult) -> tuple[int, datetime]:
                 RETURNING id, created_at
                 """,
                 (
-                    LOCAL_USER_ID,
+                    user_id,
                     result.symbol,
                     result.rounds,
                     Jsonb(_transcript_payload(result)),
@@ -298,33 +298,33 @@ def _persist_analysis(result: DebateResult) -> tuple[int, datetime]:
 
 
 @router.post("/analysis/selected", status_code=201)
-def run_selected_analysis() -> AnalysisOut:
-    global _latest
-    symbol = _selected_symbol()
+def run_selected_analysis(user_id: UserId) -> AnalysisOut:
+    symbol = _selected_symbol(user_id)
     ctx = _gather_context(symbol)
     try:
         result = run_debate(_llm_client, ctx)
     except LlmError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
-    analysis_id, created_at = _persist_analysis(result)
-    _latest = result
+    analysis_id, created_at = _persist_analysis(user_id, result)
+    _latest[user_id] = result
     return _to_out(result, analysis_id=analysis_id, created_at=created_at)
 
 
 @router.get("/analysis/selected")
-def get_selected_analysis() -> AnalysisOut:
-    if _latest is None:
+def get_selected_analysis(user_id: UserId) -> AnalysisOut:
+    latest = get_latest_analysis(user_id)
+    if latest is None:
         raise HTTPException(
             status_code=404,
             detail="No analysis has been run yet. Run a debate first.",
         )
-    selected = _selected_symbol()
-    if _latest.symbol != selected.upper():
+    selected = _selected_symbol(user_id)
+    if latest.symbol != selected.upper():
         raise HTTPException(
             status_code=404,
             detail=(
-                f"Latest analysis is for {_latest.symbol}, but {selected} "
+                f"Latest analysis is for {latest.symbol}, but {selected} "
                 "is selected. Run a new debate."
             ),
         )
-    return _to_out(_latest)
+    return _to_out(latest)

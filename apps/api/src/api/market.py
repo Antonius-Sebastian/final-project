@@ -4,12 +4,13 @@ import psycopg
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from api.auth import UserId
 from api.connectors.price import (
     PriceConnector,
     PriceLookupError,
     default_price_connector,
 )
-from api.db import LOCAL_USER_ID, connect
+from api.db import connect
 
 router = APIRouter(tags=["market"])
 
@@ -29,7 +30,7 @@ class MarketQuoteOut(BaseModel):
 
 
 @router.get("/market/selected")
-def selected_market() -> MarketQuoteOut:
+def selected_market(user_id: UserId) -> MarketQuoteOut:
     try:
         with connect() as conn:
             row = conn.execute(
@@ -38,7 +39,7 @@ def selected_market() -> MarketQuoteOut:
                 FROM asset
                 WHERE user_id = %s AND selected = true
                 """,
-                (LOCAL_USER_ID,),
+                (user_id,),
             ).fetchone()
     except psycopg.OperationalError:
         raise HTTPException(

@@ -4,6 +4,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from api.auth import UserId
 from api.connectors.news import (
     NewsConnector,
     NewsLookupError,
@@ -14,7 +15,7 @@ from api.connectors.sentiment import (
     SentimentLookupError,
     default_sentiment_connector,
 )
-from api.db import LOCAL_USER_ID, connect
+from api.db import connect
 
 router = APIRouter(tags=["context"])
 
@@ -57,7 +58,7 @@ class SelectedContextOut(BaseModel):
     sentiment: SentimentSectionOut
 
 
-def _selected_symbol() -> str:
+def _selected_symbol(user_id: int) -> str:
     try:
         with connect() as conn:
             row = conn.execute(
@@ -66,7 +67,7 @@ def _selected_symbol() -> str:
                 FROM asset
                 WHERE user_id = %s AND selected = true
                 """,
-                (LOCAL_USER_ID,),
+                (user_id,),
             ).fetchone()
     except psycopg.OperationalError:
         raise HTTPException(
@@ -82,8 +83,8 @@ def _selected_symbol() -> str:
 
 
 @router.get("/context/selected")
-def selected_context() -> SelectedContextOut:
-    symbol = _selected_symbol()
+def selected_context(user_id: UserId) -> SelectedContextOut:
+    symbol = _selected_symbol(user_id)
 
     news_items: list[NewsItemOut] = []
     news_error: str | None = None

@@ -5,8 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { AuthPanel } from "@/components/auth-panel";
 import { ColorModeToggle } from "@/components/color-mode-toggle";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -69,11 +72,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Suspense fallback={<AppNav pathname="" />}>
               <AppNavPath />
             </Suspense>
+            <SignedInControls />
             <ColorModeToggle />
           </div>
         </header>
         <Separator />
-        <main>{children}</main>
+        <main>
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Checking your session…</p>}>
+            <SignedInMain>{children}</SignedInMain>
+          </Suspense>
+        </main>
       </div>
     </div>
   );
@@ -82,6 +90,35 @@ export function AppShell({ children }: { children: ReactNode }) {
 function AppNavPath() {
   const pathname = usePathname();
   return <AppNav pathname={pathname} />;
+}
+
+function SignedInControls() {
+  const { user, logout } = useAuth();
+  if (!user) {
+    return null;
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <p className="hidden max-w-40 truncate text-xs text-muted-foreground sm:block">
+        {user.email}
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={() => void logout()}>
+        Log out
+      </Button>
+    </div>
+  );
+}
+
+function SignedInMain({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { ready, user } = useAuth();
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Checking your session…</p>;
+  }
+  if (!user && pathname !== "/help") {
+    return <AuthPanel />;
+  }
+  return children;
 }
 
 function AppNav({ pathname }: { pathname: string }) {

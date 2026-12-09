@@ -18,13 +18,14 @@ from fastapi import APIRouter, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
+from api.auth import UserId
 from api.connectors.price import (
     CoinGeckoPriceConnector,
     DailyClose,
     HistoryConnector,
     PriceLookupError,
 )
-from api.db import LOCAL_USER_ID, connect
+from api.db import connect
 from api.debate import DISCLAIMER
 from api.paper_trades import STARTING_CASH_USD
 
@@ -251,7 +252,7 @@ def replay_backtest(
     return period_start, period_end, decisions_in_period, strategy, buy_and_hold
 
 
-def _selected_symbol() -> str:
+def _selected_symbol(user_id: int) -> str:
     try:
         with connect() as conn:
             row = conn.execute(
@@ -260,7 +261,7 @@ def _selected_symbol() -> str:
                 FROM asset
                 WHERE user_id = %s AND selected = true
                 """,
-                (LOCAL_USER_ID,),
+                (user_id,),
             ).fetchone()
     except psycopg.OperationalError:
         raise HTTPException(
@@ -275,7 +276,7 @@ def _selected_symbol() -> str:
     return str(row["symbol"])
 
 
-def _load_decisions(symbol: str) -> list[ReplayDecision]:
+def _load_decisions(user_id: int, symbol: str) -> list[ReplayDecision]:
     try:
         with connect() as conn:
             rows = conn.execute(
@@ -285,7 +286,7 @@ def _load_decisions(symbol: str) -> list[ReplayDecision]:
                 WHERE user_id = %s AND symbol = %s
                 ORDER BY created_at, id
                 """,
-                (LOCAL_USER_ID, symbol),
+                (user_id, symbol),
             ).fetchall()
     except psycopg.OperationalError:
         raise HTTPException(
@@ -326,8 +327,8 @@ def _row_to_out(row: dict) -> BacktestOut:
 
 
 @router.get("/backtests/selected")
-def get_selected_backtest() -> BacktestOut:
-    symbol = _selected_symbol()
+def get_selected_backtest(user_id: UserId) -> BacktestOut:
+    symbol = _selected_symbol(user_id)
     try:
         with connect() as conn:
             row = conn.execute(
@@ -341,7 +342,7 @@ def get_selected_backtest() -> BacktestOut:
                 ORDER BY id DESC
                 LIMIT 1
                 """,
-                (LOCAL_USER_ID, symbol),
+                (user_id, symbol),
             ).fetchone()
     except psycopg.OperationalError:
         raise HTTPException(
@@ -357,14 +358,14 @@ def get_selected_backtest() -> BacktestOut:
 
 
 @router.post("/backtests/selected", status_code=201)
-def run_selected_backtest(body: BacktestRequest) -> BacktestOut:
-    symbol = _selected_symbol()
+def run_selected_backtest(body: BacktestRequest, user_id: UserId) -> BacktestOut:
+    symbol = _selected_symbol(user_id)
     try:
         closes = _history_connector.fetch_daily_closes(symbol, days=body.days)
     except PriceLookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
 
-    decisions = _load_decisions(symbol)
+    decisions = _load_decisions(user_id, symbol)
     try:
         period_start, period_end, count, strategy, baseline = replay_backtest(
             closes,
@@ -388,7 +389,7 @@ def run_selected_backtest(body: BacktestRequest) -> BacktestOut:
                     disclaimer, created_at
                 """,
                 (
-                    LOCAL_USER_ID,
+                    user_id,
                     symbol,
                     body.days,
                     period_start,

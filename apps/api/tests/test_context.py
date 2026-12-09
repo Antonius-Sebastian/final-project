@@ -10,8 +10,8 @@ from api.connectors.sentiment import (
     default_sentiment_connector,
 )
 from api.context import set_news_connector, set_sentiment_connector
-from api.db import connect
 from api.main import app
+from tests.accounts import prepare_signed_in
 
 client = TestClient(app)
 
@@ -51,9 +51,7 @@ class FixedSentimentConnector:
 
 @pytest.fixture(autouse=True)
 def empty_watchlist_and_reset_connectors() -> None:
-    with connect() as conn:
-        conn.execute("DELETE FROM asset")
-        conn.commit()
+    prepare_signed_in(client)
     set_news_connector(default_news_connector)
     set_sentiment_connector(default_sentiment_connector)
     yield

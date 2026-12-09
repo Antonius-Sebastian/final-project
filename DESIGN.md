@@ -51,14 +51,14 @@ Analysis Room is a calm operate surface for retail learners: a dashboard, one as
 The locked product default is **Graphite Night** (quiet charcoal ground, soft sky primary). A sun/moon control in the header switches to **Graphite Day**, the light counterpart of the same tokens. With no `localStorage` value, the app boots into Graphite Night.
 
 **Key Characteristics:**
-- Routes: `/` dashboard (asset list plus preview), `/assets/[symbol]` for the brief, debate, paper trade, journal entries, and backtest, plus Journal, Paper account, and Help
+- Routes: `/` dashboard (asset list plus preview), `/assets/[symbol]` for the brief, debate, paper trade, journal entries, and backtest, plus Journal, Paper account, and Help. Register and log in before those pages. Help stays open without a session.
 - One UI sans (Figtree) for brand and product chrome
 - Semantic bullish / bearish inks only for opposing cases
 - shadcn/ui components; Motion for journey continuity and page entrance
 
 ## Information architecture
 
-The current app is a dashboard plus one asset page. Header links are Dashboard, Journal, Paper account, and Help. The sun/moon control sits at the far right of that row. Graphite Night is the default when nothing is stored. Sun switches to Graphite Day. Moon switches back to Graphite Night.
+The current app is a dashboard plus one asset page. Sign in with email and password before the dashboard, journal, paper account, or an asset page. Help stays open without a session. The signed-in email and log out sit in the header, then the sun/moon control at the far right of that row. Graphite Night is the default when nothing is stored. Sun switches to Graphite Day. Moon switches back to Graphite Night.
 
 1. **Dashboard** (`/`) — asset list (add, remove, select) with a preview of the selected asset. The preview shows live price, 24-hour change, sentiment, and headlines for that asset. The 7-day line is a labeled sample. Other rows show the symbol, the latest journal recommendation, and any paper position.
 2. **Asset** (`/assets/[symbol]`) — brief (market, sentiment, news), debate and recommendation, paper trade, journal entries for that asset, and backtest. Viewing the analysis does not place an order. A paper trade is a separate action.
@@ -107,7 +107,7 @@ Operate mode uses one family. Fixed rem scale; headings share Figtree with heavi
 
 ## Layout
 
-Centered shell `max-w-6xl`. Top brand row, then Dashboard, Journal, Paper account, and Help, with the color-mode control at the far right. Break gracefully under ~768px; the header links wrap and the mode control stays at the right.
+Centered shell `max-w-6xl`. Top brand row, then Dashboard, Journal, Paper account, and Help. The signed-in email and log out sit just before the color-mode control, which stays at the far right. Break gracefully under ~768px; the header links wrap, the email hides on the narrowest width, and the mode control stays at the right. The sign-in card is the same shadcn Card, Input, Label, Button, and Alert, centered at `max-w-md`.
 
 ## Elevation & Depth
 
@@ -127,7 +127,7 @@ Library: Motion (`motion/react`).
 Built with shadcn/ui (Base UI primitives): Button, Card, Badge, Input, Label, Alert, Empty, Skeleton, Separator, Sheet, Tabs/Toggle where needed.
 
 ### Navigation
-Header links mark the current page. The color-mode control is an icon button after Help: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies it before first paint. Clearing storage returns to Graphite Night.
+Header links mark the current page. When a session is present, the email and a log-out button sit after the links. The color-mode control is an icon button at the far right: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies it before first paint. Clearing storage returns to Graphite Night.
 
 ### Forms
 Label above input; destructive Alert for API errors; Empty for no assets.
