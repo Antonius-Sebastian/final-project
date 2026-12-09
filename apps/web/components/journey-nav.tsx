@@ -12,9 +12,14 @@ export function JourneyNav() {
   const active = journeyIndex(pathname);
   const reduceMotion = useReducedMotion();
 
+  const helpActive = pathname === "/help";
+
   return (
-    <nav aria-label="Product journey" className="w-full">
-      <ol className="flex flex-wrap gap-1 rounded-xl border border-border bg-card/80 p-1">
+    <nav
+      aria-label="Product journey"
+      className="flex w-full flex-wrap items-center gap-2"
+    >
+      <ol className="flex w-full min-w-0 flex-wrap gap-1 rounded-xl border border-border bg-card/80 p-1 lg:w-auto lg:flex-1">
         {JOURNEY.map((step, index) => {
           const isActive = index === active;
           const isPast = active >= 0 && index < active;
@@ -55,6 +60,18 @@ export function JourneyNav() {
           );
         })}
       </ol>
+      <Link
+        href="/help"
+        aria-current={helpActive ? "page" : undefined}
+        className={cn(
+          "ml-auto inline-flex shrink-0 items-center justify-center rounded-lg border px-2.5 py-2 text-sm font-medium no-underline lg:ml-0",
+          helpActive
+            ? "border-transparent bg-primary text-primary-foreground"
+            : "border-border bg-card/80 text-muted-foreground hover:text-foreground",
+        )}
+      >
+        Help
+      </Link>
     </nav>
   );
 }
