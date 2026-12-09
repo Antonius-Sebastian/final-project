@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T10:14:00.000Z",
+  "title": "Design System: Analysis Room",
+  "extensions": {
+    "colorMeta": {
+      "amber": {
+        "role": "primary",
+        "displayName": "Chart Amber",
+        "canonical": "#e0a12a"
+      },
+      "shell": {
+        "role": "neutral",
+        "displayName": "Shell Navy",
+        "canonical": "#07151f"
+      },
+      "warm": {
+        "role": "secondary",
+        "displayName": "Warm Front",
+        "canonical": "#d36a3a"
+      },
+      "cool": {
+        "role": "secondary",
+        "displayName": "Cool Front",
+        "canonical": "#2f8fa3"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Product name Analysis Room."
+      },
+      "headline": {
+        "displayName": "Section title",
+        "purpose": "Uppercase condensed section heads."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Readable UI and transcript prose."
+      }
+    },
+    "elevation": {
+      "panel": "0 10px 28px rgba(2, 10, 16, 0.35)"
+    },
+    "motion": {
+      "rise-in": "520-700ms cubic-bezier(0.16, 1, 0.3, 1)",
+      "station-pulse": "1.4s once on selection remount"
+    },
+    "breakpoints": {
+      "stack": "860px",
+      "narrow": "640px"
+    },
+    "narrative": {
+      "northStar": "Synoptic Briefing Desk",
+      "overview": "Working briefing desk for retail crypto learners: shell first, expression through type, palette, density, and the selected-asset station plot.",
+      "keyCharacteristics": [
+        "Product name owns the first viewport",
+        "Journey rail stubs the product path",
+        "Selected asset burns brightest",
+        "Simulation disclaimers stay visible"
+      ],
+      "rules": [
+        {
+          "section": "Colors",
+          "name": "The Amber Budget Rule",
+          "body": "Amber is for selection and primary action. It is not wallpaper."
+        },
+        {
+          "section": "Colors",
+          "name": "The Front Color Rule",
+          "body": "Warm and cool inks mark opposing cases; they never decorate empty chrome."
+        },
+        {
+          "section": "Typography",
+          "name": "The Two-Voice Rule",
+          "body": "Condensed display for marks and section heads; Source Sans everywhere else."
+        }
+      ],
+      "dos": [
+        "Keep Analysis Room as the hero-level product mark in the shell.",
+        "Use amber for selection and primary actions only.",
+        "Keep bullish/bearish contrast as warm/cool fronts.",
+        "Preserve standard buttons, inputs, and in-page anchors."
+      ],
+      "donts": [
+        "Do not introduce purple-indigo gradients, cream/terracotta fintech defaults, or broadsheet hairline layouts.",
+        "Do not costume the operate screen as a weather instrument or trading terminal chrome.",
+        "Do not invent kickers/eyebrows above headings.",
+        "Do not use monospace as a technical costume for ordinary UI copy."
+      ]
+    },
+    "components": [
+      {
+        "id": "button-primary",
+        "name": "Primary button",
+        "html": "<button class=\"ds-btn-primary\" type=\"button\">Run debate</button>",
+        "css": ".ds-btn-primary{appearance:none;border:1px solid transparent;border-radius:8px;padding:0.62rem 0.95rem;background:#e0a12a;color:#1a1304;font-family:\"Barlow Condensed\",sans-serif;font-size:0.95rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;cursor:pointer}.ds-btn-primary:hover{filter:brightness(1.05)}.ds-btn-primary:focus-visible{outline:2px solid #f0c14d;outline-offset:2px}"
+      },
+      {
+        "id": "panel",
+        "name": "Work panel",
+        "html": "<section class=\"ds-panel\"><h2 class=\"ds-panel-title\">Watchlist</h2><p class=\"ds-panel-copy\">Add assets, then select one to brief.</p></section>",
+        "css": ".ds-panel{padding:1.15rem 1.2rem 1.25rem;border:1px solid #2a5368;border-radius:10px;background:linear-gradient(180deg,rgba(18,48,65,0.92),rgba(12,36,51,0.92));color:#e7eef3;box-shadow:0 10px 28px rgba(2,10,16,0.35)}.ds-panel-title{margin:0 0 0.85rem;font-family:\"Barlow Condensed\",sans-serif;font-size:1.55rem;font-weight:600;letter-spacing:0.02em;text-transform:uppercase}.ds-panel-copy{margin:-0.35rem 0 1rem;color:#9db0bd;font:400 0.95rem/1.5 \"Source Sans 3\",sans-serif}"
+      }
+    ]
+  }
+}

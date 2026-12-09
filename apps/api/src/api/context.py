@@ -1,0 +1,129 @@
+from datetime import datetime
+
+import psycopg
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from api.connectors.news import (
+    NewsConnector,
+    NewsLookupError,
+    default_news_connector,
+)
+from api.connectors.sentiment import (
+    SentimentConnector,
+    SentimentLookupError,
+    default_sentiment_connector,
+)
+from api.db import LOCAL_USER_ID, connect
+
+router = APIRouter(tags=["context"])
+
+_news_connector: NewsConnector = default_news_connector
+_sentiment_connector: SentimentConnector = default_sentiment_connector
+
+
+def set_news_connector(connector: NewsConnector) -> None:
+    global _news_connector
+    _news_connector = connector
+
+
+def set_sentiment_connector(connector: SentimentConnector) -> None:
+    global _sentiment_connector
+    _sentiment_connector = connector
+
+
+class NewsItemOut(BaseModel):
+    title: str
+    url: str
+    source: str | None
+    published_at: datetime | None
+
+
+class NewsSectionOut(BaseModel):
+    items: list[NewsItemOut]
+    error: str | None
+
+
+class SentimentSectionOut(BaseModel):
+    votes_up_percent: float | None
+    votes_down_percent: float | None
+    as_of: datetime | None
+    error: str | None
+
+
+class SelectedContextOut(BaseModel):
+    symbol: str
+    news: NewsSectionOut
+    sentiment: SentimentSectionOut
+
+
+def _selected_symbol() -> str:
+    try:
+        with connect() as conn:
+            row = conn.execute(
+                """
+                SELECT symbol
+                FROM asset
+                WHERE user_id = %s AND selected = true
+                """,
+                (LOCAL_USER_ID,),
+            ).fetchone()
+    except psycopg.OperationalError:
+        raise HTTPException(
+            status_code=503,
+            detail="The watchlist store is unavailable.",
+        ) from None
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Select an asset on the watchlist first.",
+        )
+    return str(row["symbol"])
+
+
+@router.get("/context/selected")
+def selected_context() -> SelectedContextOut:
+    symbol = _selected_symbol()
+
+    news_items: list[NewsItemOut] = []
+    news_error: str | None = None
+    try:
+        for item in _news_connector.fetch_news(symbol):
+            news_items.append(
+                NewsItemOut(
+                    title=item.title,
+                    url=item.url,
+                    source=item.source,
+                    published_at=item.published_at,
+                )
+            )
+    except NewsLookupError as exc:
+        news_error = str(exc)
+
+    sentiment = SentimentSectionOut(
+        votes_up_percent=None,
+        votes_down_percent=None,
+        as_of=None,
+        error=None,
+    )
+    try:
+        snapshot = _sentiment_connector.fetch_sentiment(symbol)
+        sentiment = SentimentSectionOut(
+            votes_up_percent=snapshot.votes_up_percent,
+            votes_down_percent=snapshot.votes_down_percent,
+            as_of=snapshot.as_of,
+            error=None,
+        )
+    except SentimentLookupError as exc:
+        sentiment = SentimentSectionOut(
+            votes_up_percent=None,
+            votes_down_percent=None,
+            as_of=None,
+            error=str(exc),
+        )
+
+    return SelectedContextOut(
+        symbol=symbol.upper(),
+        news=NewsSectionOut(items=news_items, error=news_error),
+        sentiment=sentiment,
+    )
