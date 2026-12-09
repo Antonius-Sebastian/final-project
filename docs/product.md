@@ -29,12 +29,15 @@ The user keeps the final investment decision.
 
 ## Screens
 
-One journey, in this order:
+The current app is a dashboard plus one asset page. The header links are Dashboard, Journal, Paper account, and Help. A sun/moon control at the far right switches the theme. Graphite Night is the default. The sun switches to Graphite Day. The moon switches back.
 
-1. **Watchlist** — add, remove, and select assets. Analyze opens the next screen.
-2. **Analysis Room** — selected asset, aggregated inputs, then the debate in order: bullish case, bearish case, rebuttals, trader synthesis, risk-management review.
-3. **Decision** — suggested action, reasoning, key bullish and bearish points, and the risk constraints (position size, stop, take-profit, risk-to-reward). The user can open the transcript, add the decision to the journal, or run a paper trade. A disclaimer states the educational and simulation limit.
-4. **Journal and Backtest** — past analyses, decisions, and paper trades, plus a comparison with buy-and-hold for the same asset and period. Named metrics: return, win rate, maximum drawdown, approximate Sharpe ratio, trade count.
+1. **Dashboard** (`/`) — add, remove, and select assets. The list stays on screen beside a preview of the selected asset: live price and 24-hour change (CoinGecko), sentiment (CoinGecko community votes), headlines (Google News), the latest journal recommendation, and any paper position. The 7-day line in that preview is a labeled sample. Other rows show the symbol, the latest journal recommendation, and any paper position. They do not load live price, sentiment, or headlines. Opening an asset goes to `/assets/[symbol]`.
+2. **Asset** (`/assets/[symbol]`) — brief, debate, paper trade, journal entries for that asset, and backtest. The debate runs in order: bullish case, bearish case, rebuttals, trader synthesis, risk-management review. The recommendation shows the suggested action, reasoning, key bullish and bearish points, and the risk constraints (position size, stop, take-profit, risk-to-reward). The user can read the transcript and run a paper trade. A disclaimer states the educational and simulation limit. Backtest compares the recorded decisions with buy-and-hold for the same asset and window. Named metrics: return, win rate, maximum drawdown, approximate Sharpe ratio, trade count.
+3. **Journal** (`/journal`) — past analyses and recommendations across assets.
+4. **Paper account** (`/account`) — virtual cash, open paper positions, and simulated executions.
+5. **Help** (`/help`) — what the app is, each page, and the suggested flow.
+
+Older addresses redirect. `/watchlist` opens `/`. `/brief`, `/analysis`, `/paper`, and `/backtest` open the selected asset, or `/` when none is selected. `/prototype` opens `/`. `/prototype/journal` opens `/journal`. `/prototype/account` opens `/account`. `/prototype/[symbol]` opens `/assets/[symbol]`.
 
 Showing an analysis never places an order. A paper trade is a separate action.
 
@@ -88,7 +91,7 @@ Functional checks may use fixed agent responses and fixed connector payloads. Ex
 | FR3 | Start an analysis with fixed agent responses. | Bullish and bearish cases and rebuttals follow the defined round order. |
 | FR4 | Supply a completed debate to the trader agent. | A proposed decision and supporting rationale are returned. |
 | FR5 | Supply a proposed decision to risk review. | Position constraints and risk notes are applied before release. |
-| FR6 | Open the Decision screen after analysis. | The action, reasoning, and opposing points are visible together. |
+| FR6 | Open the asset page after analysis. | The action, reasoning, and opposing points are visible together on `/assets/[symbol]`. |
 | FR7 | Open the reasoning transcript. | The complete agent exchange can be read in order. |
 | FR8 | Simulate a recommendation. | A paper trade is recorded without a live order or real funds. |
 | FR9 | Run a historical backtest. | Results and the buy-and-hold baseline use the same asset and period. |
@@ -98,7 +101,7 @@ Non-functional checks:
 
 | ID | Check | Expected outcome |
 |---|---|---|
-| NFR1 | A retail user completes the four-screen journey. | They can find the action and its reasoning without assistance. |
+| NFR1 | A retail user opens the dashboard, then one asset. | They can find the action and its reasoning on `/assets/[symbol]` without assistance. |
 | NFR2 | Add a test connector or agent. | It works without changes to the core workflow. |
 | NFR3 | Inspect decisions created from fixed inputs. | Every decision links to its source data and reasoning transcript. |
 | NFR4 | Time an analysis and a long-running request. | The agreed time target is met and the interface stays responsive. |

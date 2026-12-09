@@ -1,6 +1,6 @@
 ---
 name: Analysis Room
-description: Professional multi-step paper-trading workspace with Graphite Night as the locked default theme.
+description: Dashboard and asset page for paper-trading decision support. Graphite Night is the default; a header sun/moon control switches to Graphite Day.
 colors:
   background: "#121418"
   foreground: "#e8eaed"
@@ -51,22 +51,22 @@ Analysis Room is a calm operate surface for retail learners: a dashboard, one as
 The locked product default is **Graphite Night** (quiet charcoal ground, soft sky primary). A sun/moon control in the header switches to **Graphite Day**, the light counterpart of the same tokens. With no `localStorage` value, the app boots into Graphite Night.
 
 **Key Characteristics:**
-- Multi-route journey: Watchlist → Brief → Analysis → Paper trade → Journal
+- Routes: `/` dashboard (asset list plus preview), `/assets/[symbol]` for the brief, debate, paper trade, journal entries, and backtest, plus Journal, Paper account, and Help
 - One UI sans (Figtree) for brand and product chrome
 - Semantic bullish / bearish inks only for opposing cases
 - shadcn/ui components; Motion for journey continuity and page entrance
 
 ## Information architecture
 
-`docs/product.md` names four screens. This UI implements that journey as five focused routes so each step has one job:
+The current app is a dashboard plus one asset page. Header links are Dashboard, Journal, Paper account, and Help. The sun/moon control sits at the far right of that row. Graphite Night is the default when nothing is stored. Sun switches to Graphite Day. Moon switches back to Graphite Night.
 
-1. **Watchlist** — add, remove, select
-2. **Brief** — market + sentiment + news (aggregated inputs)
-3. **Analysis** — debate + decision / recommendation
-4. **Paper trade** — simulated execution (separate from viewing a decision)
-5. **Journal** — history (backtest later)
+1. **Dashboard** (`/`) — asset list (add, remove, select) with a preview of the selected asset. The preview shows live price, 24-hour change, sentiment, and headlines for that asset. The 7-day line is a labeled sample. Other rows show the symbol, the latest journal recommendation, and any paper position.
+2. **Asset** (`/assets/[symbol]`) — brief (market, sentiment, news), debate and recommendation, paper trade, journal entries for that asset, and backtest. Viewing the analysis does not place an order. A paper trade is a separate action.
+3. **Journal** (`/journal`) — past analyses and recommendations across assets.
+4. **Paper account** (`/account`) — virtual cash, open paper positions, and simulated executions.
+5. **Help** (`/help`) — what the app is, each page, and the suggested flow.
 
-Multi-route is preferred over a single long page because NFR1 expects a retail user to finish the four-screen journey without assistance; separate routes make progress and next action obvious.
+Older addresses redirect. `/watchlist` opens `/`. `/brief`, `/analysis`, `/paper`, and `/backtest` open the selected asset, or `/` when none is selected. `/prototype` opens `/`. `/prototype/journal` opens `/journal`. `/prototype/account` opens `/account`. `/prototype/[symbol]` opens `/assets/[symbol]`.
 
 ## Colors
 
