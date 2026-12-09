@@ -70,7 +70,7 @@ export function JournalScreen() {
                     </CardTitle>
                     <Link
                       href={`/assets/${entry.symbol.toLowerCase()}`}
-                      className="text-sm font-medium text-primary no-underline"
+                      className="text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
                     >
                       Open {entry.symbol}
                     </Link>
@@ -159,11 +159,11 @@ export function AccountScreen() {
               {account.positions.map((position) => (
                 <li
                   key={position.symbol}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 transition-colors duration-150 hover:border-primary/45 hover:bg-accent"
                 >
                   <Link
                     href={`/assets/${position.symbol.toLowerCase()}`}
-                    className="font-medium text-primary no-underline"
+                    className="font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
                   >
                     {position.symbol}
                   </Link>

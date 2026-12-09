@@ -7,13 +7,6 @@ import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatChange,
@@ -227,7 +220,10 @@ function QuoteFigure({ snapshot, align }: { snapshot: AssetSnapshot; align: "sta
 export function AssetHeader({ snapshot }: { snapshot: AssetSnapshot }) {
   return (
     <header className="flex flex-col gap-4">
-      <Link href="/" className="w-fit text-sm font-medium text-primary no-underline">
+      <Link
+        href="/"
+        className="w-fit text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+      >
         All assets
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -242,7 +238,6 @@ export function AssetHeader({ snapshot }: { snapshot: AssetSnapshot }) {
         </div>
         <QuoteFigure snapshot={snapshot} align="end" />
       </div>
-      <RecommendationSummary snapshot={snapshot} />
     </header>
   );
 }
@@ -282,12 +277,16 @@ export function AssetActions({
   showDebate = false,
   showPaper = false,
   showBacktest = false,
+  select = true,
+  showNote = true,
 }: {
   symbol: string;
   days?: WindowDays;
   showDebate?: boolean;
   showPaper?: boolean;
   showBacktest?: boolean;
+  select?: boolean;
+  showNote?: boolean;
 }) {
   const {
     assets,
@@ -319,7 +318,7 @@ export function AssetActions({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        {asset && !isSelected ? (
+        {select && asset && !isSelected ? (
           <Button type="button" onClick={() => void selectAsset(asset.id)}>
             Select {symbol}
           </Button>
@@ -354,7 +353,7 @@ export function AssetActions({
           </Button>
         ) : null}
       </div>
-      {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+      {showNote && note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
       {isSelected && showDebate && analysisError ? (
         <Alert variant="destructive">
           <AlertDescription>{analysisError}</AlertDescription>
@@ -374,24 +373,18 @@ export function AssetActions({
   );
 }
 
-export function BriefPanel({
-  snapshot,
-  stacked = false,
-}: {
-  snapshot: AssetSnapshot;
-  stacked?: boolean;
-}) {
+export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
   return (
-    <div className={cn("grid gap-4", !stacked && "lg:grid-cols-2")}>
-      <Card>
-        <CardHeader>
-          <CardTitle>Market</CardTitle>
-          <CardDescription>
-            Spot price for {snapshot.symbol}
-            {snapshot.quote ? ` · ${snapshot.quote.asOfLabel}` : ""}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="grid md:grid-cols-2">
+        <div className="flex flex-col gap-3 p-4 md:border-r md:border-border">
+          <div>
+            <h3 className="font-heading text-sm font-semibold">Market</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Spot price for {snapshot.symbol}
+              {snapshot.quote ? ` · ${snapshot.quote.asOfLabel}` : ""}.
+            </p>
+          </div>
           {snapshot.quoteError ? (
             <Alert variant="destructive">
               <AlertDescription>{snapshot.quoteError}</AlertDescription>
@@ -399,14 +392,12 @@ export function BriefPanel({
           ) : (
             <QuoteFigure snapshot={snapshot} align="start" />
           )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Sentiment</CardTitle>
-          <CardDescription>Community vote split.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+        </div>
+        <div className="flex flex-col gap-3 border-t border-border p-4 md:border-t-0">
+          <div>
+            <h3 className="font-heading text-sm font-semibold">Sentiment</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Community vote split.</p>
+          </div>
           {snapshot.sentimentError ? (
             <Alert variant="destructive">
               <AlertDescription>{snapshot.sentimentError}</AlertDescription>
@@ -436,17 +427,17 @@ export function BriefPanel({
           ) : (
             <p className="text-sm text-muted-foreground">No sentiment yet.</p>
           )}
-        </CardContent>
-      </Card>
-      <Card className={cn(!stacked && "lg:col-span-2")}>
-        <CardHeader>
-          <CardTitle>News</CardTitle>
-          <CardDescription>Headlines used as context for the debate.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <HeadlineList snapshot={snapshot} />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 border-t border-border p-4">
+        <div>
+          <h3 className="font-heading text-sm font-semibold">News</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Headlines used as context for the debate.
+          </p>
+        </div>
+        <HeadlineList snapshot={snapshot} />
+      </div>
     </div>
   );
 }
@@ -490,7 +481,7 @@ export function HeadlineList({
               href={item.href}
               target="_blank"
               rel="noreferrer"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
+              className="font-medium text-foreground no-underline underline-offset-4 transition-colors duration-150 hover:text-primary hover:underline"
             >
               {item.title}
             </a>
@@ -515,39 +506,41 @@ export function AnalysisPanel({
   showRun?: boolean;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Debate for {snapshot.symbol}</CardTitle>
-        <CardDescription>
-          One round: bullish case, bearish case, rebuttals, trader synthesis,
-          risk-management review.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {showRun ? <AssetActions symbol={snapshot.symbol} showDebate /> : null}
-        {snapshot.recommendationLoading ? (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-20 w-full" />
-          </div>
-        ) : null}
-        {!snapshot.recommendation && !snapshot.recommendationLoading ? (
-          <p className="text-sm text-muted-foreground">
-            No debate yet for {snapshot.symbol}. Run the debate to see the
-            recommendation and transcript.
-          </p>
-        ) : null}
-        {snapshot.recommendation ? (
-          <RecommendationBody recommendation={snapshot.recommendation} />
-        ) : null}
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 md:p-5">
+      <p className="max-w-2xl text-sm text-muted-foreground">
+        One round: bullish case, bearish case, rebuttals, trader synthesis,
+        risk-management review.
+      </p>
+      {showRun ? <AssetActions symbol={snapshot.symbol} showDebate /> : null}
+      {snapshot.recommendationLoading ? (
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      ) : null}
+      {!snapshot.recommendation && !snapshot.recommendationLoading ? (
+        <p className="text-sm text-muted-foreground">
+          No debate yet for {snapshot.symbol}. Run the debate to see the
+          recommendation and transcript.
+        </p>
+      ) : null}
+      {snapshot.recommendation ? (
+        <RecommendationBody recommendation={snapshot.recommendation} />
+      ) : null}
+    </div>
   );
 }
 
 function RecommendationBody({ recommendation }: { recommendation: RecommendationView }) {
   return (
     <>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionBadge action={recommendation.action} />
+          <span className="text-xs text-muted-foreground">Latest recommendation</span>
+        </div>
+        <p className="max-w-3xl text-base leading-relaxed">{recommendation.rationale}</p>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Constraint
           label="Position"
@@ -587,21 +580,22 @@ function RecommendationBody({ recommendation }: { recommendation: Recommendation
           Risk notes: {recommendation.riskNotes}
         </p>
       ) : null}
-      <div className="grid gap-3 md:grid-cols-2">
-        <PointBlock title="Bullish points" tone="bullish" points={recommendation.bullishPoints} />
-        <PointBlock title="Bearish points" tone="bearish" points={recommendation.bearishPoints} />
+      <div className="grid overflow-hidden rounded-lg border border-border md:grid-cols-2">
+        <div className="bg-bullish/5 p-3 md:border-r md:border-border">
+          <PointBlock title="Bullish points" tone="bullish" points={recommendation.bullishPoints} />
+        </div>
+        <div className="border-t border-border bg-bearish/5 p-3 md:border-t-0">
+          <PointBlock title="Bearish points" tone="bearish" points={recommendation.bearishPoints} />
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">{recommendation.disclaimer}</p>
       <div className="flex flex-col gap-3">
-        <h2 className="font-heading text-lg font-medium">Transcript</h2>
-        <ol className="flex flex-col gap-3">
+        <h3 className="font-heading text-base font-medium">Transcript</h3>
+        <ol className="divide-y divide-border border-t border-border">
           {recommendation.transcript.map((turn, index) => {
             const tone = turnRoleTone(turn.role);
             return (
-              <li
-                key={`${turn.role}-${turn.kind}-${index}`}
-                className="rounded-xl border border-border bg-muted/30 p-3"
-              >
+              <li key={`${turn.role}-${turn.kind}-${index}`} className="py-3">
                 <div
                   className={cn(
                     "mb-2 flex flex-wrap gap-2 text-xs font-medium",
@@ -645,17 +639,10 @@ function PointBlock({
   tone: "bullish" | "bearish";
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-xl border p-3",
-        tone === "bullish"
-          ? "border-bullish/30 bg-bullish/5"
-          : "border-bearish/30 bg-bearish/5",
-      )}
-    >
+    <div>
       <h3
         className={cn(
-          "mb-2 font-heading text-sm font-medium",
+          "mb-2 font-heading text-sm font-semibold",
           tone === "bullish" ? "text-bullish" : "text-bearish",
         )}
       >
@@ -677,127 +664,117 @@ function PointBlock({
 export function PaperPanel({
   snapshot,
   showRun = false,
-  stacked = false,
 }: {
   snapshot: AssetSnapshot;
   showRun?: boolean;
-  stacked?: boolean;
 }) {
   const notional =
     snapshot.positionQuantity && snapshot.quote
       ? snapshot.positionQuantity * snapshot.quote.priceUsd
       : null;
   return (
-    <div className={cn("grid gap-4", !stacked && "lg:grid-cols-[1.1fr_0.9fr]")}>
-      <Card>
-        <CardHeader>
-          <CardTitle>Paper position</CardTitle>
-          <CardDescription>
-            Simulated quantity for {snapshot.symbol}. No live order.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {showRun ? <AssetActions symbol={snapshot.symbol} showPaper /> : null}
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      {showRun ? (
+        <div className="border-b border-border px-4 py-3">
+          <AssetActions
+            symbol={snapshot.symbol}
+            showPaper
+            select={false}
+            showNote={false}
+          />
+        </div>
+      ) : null}
+      <div className="grid md:grid-cols-2">
+        <div className="flex flex-col gap-1 p-4 md:border-r md:border-border">
+          <p className="text-sm text-muted-foreground">
+            Paper position · simulated, no live order
+          </p>
           {snapshot.positionLoading ? (
             <Skeleton className="h-8 w-32" />
           ) : (
             <>
-              <p className="font-heading text-3xl font-semibold tracking-tight">
+              <p className="font-heading text-2xl font-semibold tracking-tight">
                 {positionLabel(snapshot.positionQuantity, snapshot.symbol, "No position")}
               </p>
               {notional !== null && notional > 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  About {formatUsd(notional)} at the price above.
+                  About {formatUsd(notional)} at the latest price.
                 </p>
               ) : null}
             </>
           )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Virtual cash</CardTitle>
-          <CardDescription>
-            {snapshot.cashSample ? "Sample paper account." : "Paper account balance."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div className="flex flex-col gap-1 border-t border-border p-4 md:border-t-0">
+          <p className="text-sm text-muted-foreground">
+            {snapshot.cashSample ? "Sample paper account" : "Virtual cash"}
+          </p>
           {snapshot.cashUsd === null ? (
             <p className="text-sm text-muted-foreground">Cash not loaded.</p>
           ) : (
-            <p className="font-heading text-3xl font-semibold tracking-tight">
+            <p className="font-heading text-2xl font-semibold tracking-tight tabular-nums">
               {formatUsd(snapshot.cashUsd)}
             </p>
           )}
-        </CardContent>
-      </Card>
-      <Card className={cn(!stacked && "lg:col-span-2")}>
-        <CardHeader>
-          <CardTitle>Paper trades for {snapshot.symbol}</CardTitle>
-          <CardDescription>Simulated executions tied to a recommendation.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {snapshot.fills.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No paper trades yet.</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {snapshot.fills.map((fill) => (
-                <li
-                  key={fill.id}
-                  className="flex flex-col gap-1 rounded-lg border border-border px-3 py-2"
-                >
-                  <strong>
-                    {fill.symbol} · {actionLabel(fill.action)}
-                  </strong>
-                  <span className="text-sm">
-                    {formatQuantity(fill.quantity)} @ {formatUsd(fill.priceUsd)} (
-                    {formatUsd(fill.notionalUsd)}) · {fill.status}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{fill.when}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 border-t border-border p-4">
+        <div>
+          <h3 className="font-heading text-sm font-semibold">
+            Trades for {snapshot.symbol}
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Simulated executions tied to a recommendation.
+          </p>
+        </div>
+        {snapshot.fills.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No paper trades yet.</p>
+        ) : (
+          <ul className="divide-y divide-border border-t border-border">
+            {snapshot.fills.map((fill) => (
+              <li key={fill.id} className="flex flex-col gap-1 py-3">
+                <strong>
+                  {fill.symbol} · {actionLabel(fill.action)}
+                </strong>
+                <span className="text-sm tabular-nums">
+                  {formatQuantity(fill.quantity)} @ {formatUsd(fill.priceUsd)} (
+                  {formatUsd(fill.notionalUsd)}) · {fill.status}
+                </span>
+                <span className="text-xs text-muted-foreground">{fill.when}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
 
 export function JournalPanel({ snapshot }: { snapshot: AssetSnapshot }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Journal entries</CardTitle>
-        <CardDescription>
-          Past analyses and recommendations for {snapshot.symbol}.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {snapshot.journal.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No journal entries for {snapshot.symbol} yet.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {snapshot.journal.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex flex-col gap-2 rounded-xl border border-border p-3"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong>
-                    {entry.symbol} · {actionLabel(entry.action)}
-                  </strong>
-                  <span className="text-xs text-muted-foreground">{entry.when}</span>
-                </div>
-                <p className="text-sm leading-relaxed">{entry.rationale}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-3">
+      <p className="max-w-2xl text-sm text-muted-foreground">
+        Past analyses and recommendations for {snapshot.symbol}.
+      </p>
+      {snapshot.journal.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No journal entries for {snapshot.symbol} yet.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card/50">
+          {snapshot.journal.map((entry) => (
+            <li key={entry.id} className="flex flex-col gap-2 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <strong>
+                  {entry.symbol} · {actionLabel(entry.action)}
+                </strong>
+                <span className="text-xs text-muted-foreground">{entry.when}</span>
+              </div>
+              <p className="text-sm leading-relaxed">{entry.rationale}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -806,27 +783,27 @@ export function MetricGrid({ metrics }: { metrics: MetricView }) {
     <dl className="grid grid-cols-2 gap-3 text-sm">
       <div>
         <dt className="text-muted-foreground">Return</dt>
-        <dd className="font-medium">{formatChange(metrics.returnPercent)}</dd>
+        <dd className="font-medium tabular-nums">{formatChange(metrics.returnPercent)}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Win rate</dt>
-        <dd className="font-medium">{formatPercent(metrics.winRatePercent)}</dd>
+        <dd className="font-medium tabular-nums">{formatPercent(metrics.winRatePercent)}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Maximum drawdown</dt>
-        <dd className="font-medium">{formatPercent(metrics.maxDrawdownPercent)}</dd>
+        <dd className="font-medium tabular-nums">{formatPercent(metrics.maxDrawdownPercent)}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Approximate Sharpe</dt>
-        <dd className="font-medium">{formatSharpe(metrics.sharpeRatio)}</dd>
+        <dd className="font-medium tabular-nums">{formatSharpe(metrics.sharpeRatio)}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Trade count</dt>
-        <dd className="font-medium">{metrics.tradeCount}</dd>
+        <dd className="font-medium tabular-nums">{metrics.tradeCount}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Ending equity</dt>
-        <dd className="font-medium">{formatUsd(metrics.endingEquityUsd)}</dd>
+        <dd className="font-medium tabular-nums">{formatUsd(metrics.endingEquityUsd)}</dd>
       </div>
     </dl>
   );
@@ -845,85 +822,76 @@ export function BacktestPanel({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Historical window</CardTitle>
-          <CardDescription>
-            Compares recorded paper trades with buy-and-hold for {snapshot.symbol}.
-            A fresh $10,000 virtual book. The paper account is left unchanged.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2">
-            {WINDOWS.map((window) => (
-              <Button
-                key={window}
-                type="button"
-                variant={days === window ? "default" : "outline"}
-                onClick={() => onDays(window)}
-              >
-                {window} days
-              </Button>
-            ))}
-          </div>
-          {showRun ? (
-            <AssetActions symbol={snapshot.symbol} days={days} showBacktest />
-          ) : null}
-          {snapshot.backtestError ? (
-            <Alert variant="destructive">
-              <AlertDescription>{snapshot.backtestError}</AlertDescription>
-            </Alert>
-          ) : null}
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Compares recorded paper trades with buy-and-hold for {snapshot.symbol}. A
+          fresh $10,000 virtual book. The paper account is left unchanged.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {WINDOWS.map((window) => (
+            <Button
+              key={window}
+              type="button"
+              variant={days === window ? "default" : "outline"}
+              onClick={() => onDays(window)}
+            >
+              {window} days
+            </Button>
+          ))}
+        </div>
+        {showRun ? (
+          <AssetActions
+            symbol={snapshot.symbol}
+            days={days}
+            showBacktest
+            select={false}
+            showNote={false}
+          />
+        ) : null}
+        {snapshot.backtestError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{snapshot.backtestError}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
       {snapshot.backtestLoading ? (
         <p className="text-sm text-muted-foreground">Loading backtest…</p>
       ) : null}
       {snapshot.backtest ? (
-        <>
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {snapshot.symbol} · {snapshot.backtest.days} days
-              </CardTitle>
-              <CardDescription>
-                {snapshot.backtest.periodLabel}.{" "}
-                {snapshot.backtest.decisionsInPeriod === 0
-                  ? "No paper-trade decisions fell in this period. The strategy stays in virtual cash and is still compared with buy-and-hold."
-                  : `${snapshot.backtest.decisionsInPeriod} paper-trade decisions in this period.`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground">
-                {snapshot.backtest.disclaimer}
-              </p>
-            </CardContent>
-          </Card>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Recorded decisions</CardTitle>
-                <CardDescription>
-                  Replay of buy and sell paper trades for {snapshot.symbol}.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <MetricGrid metrics={snapshot.backtest.strategy} />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Buy-and-hold</CardTitle>
-                <CardDescription>
-                  Full virtual cash at the first close, held to the last close.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <MetricGrid metrics={snapshot.backtest.buyAndHold} />
-              </CardContent>
-            </Card>
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex flex-col gap-2 p-4">
+            <h3 className="font-heading text-lg font-semibold tracking-tight">
+              {snapshot.symbol} · {snapshot.backtest.days} days
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              {snapshot.backtest.periodLabel}.{" "}
+              {snapshot.backtest.decisionsInPeriod === 0
+                ? "No paper-trade decisions fell in this period. The strategy stays in virtual cash and is still compared with buy-and-hold."
+                : `${snapshot.backtest.decisionsInPeriod} paper-trade decisions in this period.`}
+            </p>
+            <p className="text-xs text-muted-foreground">{snapshot.backtest.disclaimer}</p>
           </div>
-        </>
+          <div className="grid border-t border-border md:grid-cols-2">
+            <div className="flex flex-col gap-3 p-4 md:border-r md:border-border">
+              <div>
+                <h3 className="font-heading text-sm font-semibold">Recorded decisions</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Replay of buy and sell paper trades for {snapshot.symbol}.
+                </p>
+              </div>
+              <MetricGrid metrics={snapshot.backtest.strategy} />
+            </div>
+            <div className="flex flex-col gap-3 border-t border-border p-4 md:border-t-0">
+              <div>
+                <h3 className="font-heading text-sm font-semibold">Buy-and-hold</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Full virtual cash at the first close, held to the last close.
+                </p>
+              </div>
+              <MetricGrid metrics={snapshot.backtest.buyAndHold} />
+            </div>
+          </div>
+        </div>
       ) : !snapshot.backtestLoading && !snapshot.backtestError ? (
         <p className="text-sm text-muted-foreground">
           No backtest yet for {snapshot.symbol}. Choose a window and run one.

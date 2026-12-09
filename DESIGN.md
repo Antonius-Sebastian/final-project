@@ -48,20 +48,20 @@ components:
 
 Analysis Room is a calm operate surface for retail learners: a dashboard, one asset page, restrained color, and familiar product controls. Expression lives in spacing and type weight, not in costume chrome.
 
-The locked product default is **Graphite Night** (quiet charcoal ground, soft sky primary). A sun/moon control in the header switches to **Graphite Day**, the light counterpart of the same tokens. With no `localStorage` value, the app boots into Graphite Night.
+The locked product default is **Graphite Night** (quiet charcoal ground, soft sky primary). A sun/moon control in the signed-in sidebar switches to **Graphite Day**, the light counterpart of the same tokens. With no `localStorage` value, the app boots into Graphite Night. The same control sits on the logged-out frame so the theme can change before sign-in.
 
 **Key Characteristics:**
-- Routes: `/` dashboard (asset list plus preview), `/assets/[symbol]` for the brief, debate, paper trade, journal entries, and backtest, plus Journal, Paper account, and Help. Register and log in before those pages. Help stays open without a session.
+- Routes: `/login` and `/register` are their own pages. `/` is the dashboard (asset list plus preview). `/assets/[symbol]` holds the brief, debate, paper trade, journal entries, and backtest, plus Journal, Paper account, and Help. Register and log in before those pages. Help stays open without a session, without the sidebar.
 - One UI sans (Figtree) for brand and product chrome
 - Semantic bullish / bearish inks only for opposing cases
 - shadcn/ui components; Motion for journey continuity and page entrance
 
 ## Information architecture
 
-The current app is a dashboard plus one asset page. Sign in with email and password before the dashboard, journal, paper account, or an asset page. Help stays open without a session. The signed-in email and log out sit in the header, then the sun/moon control at the far right of that row. Graphite Night is the default when nothing is stored. Sun switches to Graphite Day. Moon switches back to Graphite Night.
+The current app is a dashboard plus one asset page. Sign in with email and password on `/login` or `/register` before the dashboard, journal, paper account, or an asset page. Those auth pages use a narrow frame: the product name, a short “Simulation only.” line, Help, and the theme control. They do not show the sidebar or links to Dashboard, Journal, or Paper account. Help stays open without a session, in that same simple frame. After sign-in, navigation is a sidebar: Dashboard, Journal, Paper account, and Help. The signed-in email, log out, and the sun/moon control sit at the bottom of that sidebar. On a narrow screen the sidebar collapses into a left drawer opened from a compact header that keeps the product name. Graphite Night is the default when nothing is stored. Sun switches to Graphite Day. Moon switches back to Graphite Night.
 
 1. **Dashboard** (`/`) — asset list (add, remove, select) with a preview of the selected asset. The preview shows live price, 24-hour change, sentiment, and headlines for that asset. The 7-day line is a labeled sample. Other rows show the symbol, the latest journal recommendation, and any paper position.
-2. **Asset** (`/assets/[symbol]`) — brief (market, sentiment, news), debate and recommendation, paper trade, journal entries for that asset, and backtest. Viewing the analysis does not place an order. A paper trade is a separate action.
+2. **Asset** (`/assets/[symbol]`) — brief (market, sentiment, news) as one fact strip, then the debate as the primary section, then paper trade, a quieter journal list, and a backtest comparison. Viewing the analysis does not place an order. A paper trade is a separate action.
 3. **Journal** (`/journal`) — past analyses and recommendations across assets.
 4. **Paper account** (`/account`) — virtual cash, open paper positions, and simulated executions.
 5. **Help** (`/help`) — what the app is, each page, and the suggested flow.
@@ -107,7 +107,7 @@ Operate mode uses one family. Fixed rem scale; headings share Figtree with heavi
 
 ## Layout
 
-Centered shell `max-w-6xl`. Top brand row, then Dashboard, Journal, Paper account, and Help. The signed-in email and log out sit just before the color-mode control, which stays at the far right. Break gracefully under ~768px; the header links wrap, the email hides on the narrowest width, and the mode control stays at the right. The sign-in card is the same shadcn Card, Input, Label, Button, and Alert, centered at `max-w-md`.
+Signed-in shell: a full-height sidebar (`w-60`, sidebar tokens) and a content column capped at `max-w-5xl`. The product name stays at the top of the sidebar, with “Simulation only.” under it. Account email, log out, and the theme control sit at the bottom of the sidebar. Under ~768px the sidebar becomes a left sheet; a compact header shows the menu and the product name. Logged-out routes (`/login`, `/register`, and `/help` without a session) use a separate centered frame and do not render the sidebar. The sign-in card is the same shadcn Card, Input, Label, Button, and Alert, inside `max-w-md`. The dashboard symbol field is a short control (`w-32`), not a full-width bar. One Open action sits on the preview.
 
 ## Elevation & Depth
 
@@ -117,17 +117,17 @@ Quiet surfaces: cards use a light ring (`ring-foreground/10`) rather than heavy 
 
 Library: Motion (`motion/react`).
 
-- Journey active pill uses shared `layoutId` for continuity across routes
+- Sidebar active pill uses shared `layoutId` for continuity across routes. The pill does not run when reduced motion is requested.
+- Hover on asset rows, nav links, text links, and buttons changes color over ~150ms. The row itself does not move; color is the feedback. Inactive rows also use a Motion `whileHover` background.
 - Page frames enter with a short opacity / y / blur settle (~350ms, exponential ease-out)
-- Watchlist rows stagger lightly on first paint
-- Respects `prefers-reduced-motion`
+- Respects `prefers-reduced-motion`: spatial motion drops, color hover remains.
 
 ## Components
 
 Built with shadcn/ui (Base UI primitives): Button, Card, Badge, Input, Label, Alert, Empty, Skeleton, Separator, Sheet, Tabs/Toggle where needed.
 
 ### Navigation
-Header links mark the current page. When a session is present, the email and a log-out button sit after the links. The color-mode control is an icon button at the far right: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies it before first paint. Clearing storage returns to Graphite Night.
+Sidebar links mark the current page. They render only after sign-in. The email and a log-out button sit at the bottom of the sidebar, beside the color-mode control: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies it before first paint. Clearing storage returns to Graphite Night. `/login` and `/register` are separate pages. A logged-out visit to a signed-in route opens `/login`. A signed-in visit to an auth page opens the dashboard.
 
 ### Forms
 Label above input; destructive Alert for API errors; Empty for no assets.
@@ -136,7 +136,7 @@ Label above input; destructive Alert for API errors; Empty for no assets.
 
 ### Do:
 - **Do** keep the product name visible in the shell.
-- **Do** keep the educational / simulation disclaimer nearby.
+- **Do** keep a short simulation line near the product name. The recommendation, paper trade, backtest, and Help page still state the educational limit. Do not put a second disclaimer banner in the shell.
 - **Do** advance the user with an explicit next-step CTA on each page.
 - **Do** use theme tokens (`bg-background`, `text-primary`, `text-bullish`) instead of raw color utilities.
 - **Do** boot Graphite Night when no color mode is stored.

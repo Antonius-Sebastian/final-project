@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
@@ -38,6 +39,7 @@ export function Dashboard() {
   const { assets, symbol, setSymbol, error, addAsset, selectAsset, removeAsset } =
     useWorkspace();
   const [focusSymbol, setFocusSymbol] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
   const previewRef = useRef<HTMLDivElement>(null);
   const picked = useRef(false);
   const selectAttempt = useRef<number | null>(null);
@@ -98,8 +100,8 @@ export function Dashboard() {
       </header>
 
       <form className="flex flex-wrap items-end gap-3" onSubmit={addAsset}>
-        <div className="flex min-w-48 flex-1 flex-col gap-2">
-          <Label htmlFor="symbol">Asset symbol</Label>
+        <div className="flex w-32 flex-col gap-2">
+          <Label htmlFor="symbol">Symbol</Label>
           <Input
             id="symbol"
             name="symbol"
@@ -107,6 +109,7 @@ export function Dashboard() {
             onChange={(event) => setSymbol(event.target.value)}
             autoComplete="off"
             placeholder="BTC"
+            spellCheck={false}
           />
         </div>
         <Button type="submit">Add</Button>
@@ -132,12 +135,22 @@ export function Dashboard() {
               );
               return (
                 <li key={row.symbol}>
-                  <div
+                  <motion.div
+                    whileHover={
+                      reduceMotion
+                        ? undefined
+                        : {
+                            backgroundColor: active
+                              ? "color-mix(in oklab, var(--primary) 22%, var(--card))"
+                              : "var(--accent)",
+                          }
+                    }
+                    transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
                     className={cn(
-                      "flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5",
+                      "flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5 transition-colors duration-150",
                       active
-                        ? "border-primary bg-primary/5"
-                        : "border-border bg-card",
+                        ? "border-primary bg-primary/10 hover:bg-primary/20"
+                        : "border-border bg-card hover:border-primary/45 hover:bg-accent",
                     )}
                   >
                     <button
@@ -179,12 +192,6 @@ export function Dashboard() {
                       </span>
                     </button>
                     <div className="flex shrink-0 items-center gap-2">
-                      <Link
-                        href={`/assets/${row.symbol.toLowerCase()}`}
-                        className="text-sm font-medium text-primary no-underline"
-                      >
-                        Open
-                      </Link>
                       {asset ? (
                         <Button
                           type="button"
@@ -196,7 +203,7 @@ export function Dashboard() {
                         </Button>
                       ) : null}
                     </div>
-                  </div>
+                  </motion.div>
                 </li>
               );
             })}
@@ -308,9 +315,10 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
 
         <Button
           nativeButton={false}
+          className="self-start"
           render={<Link href={`/assets/${snapshot.symbol.toLowerCase()}`} />}
         >
-          Open full detail
+          Open
         </Button>
       </CardContent>
     </Card>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { PageFrame } from "@/components/page-frame";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -74,14 +75,22 @@ function Settle({ index, children }: { index: number; children: ReactNode }) {
 }
 
 export function HelpSection() {
+  const { user } = useAuth();
+
   return (
     <PageFrame
       title="Help"
       description="Paper trading only. This is decision support and education, not financial advice."
       action={
-        <Button nativeButton={false} render={<Link href="/" />}>
-          Open the dashboard
-        </Button>
+        user ? (
+          <Button nativeButton={false} render={<Link href="/" />}>
+            Open the dashboard
+          </Button>
+        ) : (
+          <Button nativeButton={false} render={<Link href="/login" />}>
+            Log in
+          </Button>
+        )
       }
     >
       <div className="flex flex-col gap-4">
@@ -109,8 +118,8 @@ export function HelpSection() {
             <CardHeader>
               <CardTitle>Suggested flow</CardTitle>
               <CardDescription>
-                Follow one asset in this order. Dashboard, Journal, Paper
-                account, and Help stay in the header.
+                Follow one asset in this order. After you log in, Dashboard,
+                Journal, Paper account, and Help stay in the sidebar.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -141,10 +150,10 @@ export function HelpSection() {
               <ul className="flex flex-col gap-3">
                 {PAGES.map((page) => (
                   <li key={page.label} className="text-sm">
-                    {page.href ? (
+                    {page.href && user ? (
                       <Link
                         href={page.href}
-                        className="font-medium text-foreground no-underline hover:text-primary"
+                        className="font-medium text-foreground no-underline transition-colors duration-150 hover:text-primary"
                       >
                         {page.label}
                       </Link>

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useBoard } from "@/components/board/use-board";
 import {
   AnalysisPanel,
-  AssetActions,
   AssetHeader,
   BacktestPanel,
   BriefPanel,
@@ -46,7 +45,10 @@ export function AssetDetail({ symbol }: { symbol: string }) {
         <p className="text-sm text-muted-foreground">
           Asset symbols use letters and digits, up to 20 characters.
         </p>
-        <Link href="/" className="text-sm font-medium text-primary no-underline">
+        <Link
+          href="/"
+          className="text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+        >
           All assets
         </Link>
       </div>
@@ -63,18 +65,50 @@ function DetailBody({ snapshotSymbol }: { snapshotSymbol: string }) {
   const { days, setDays } = useDetailWindow(snapshot.backtest?.days);
 
   return (
-    <Enter className="flex flex-col gap-6">
+    <Enter className="flex flex-col gap-8">
       <AssetHeader snapshot={snapshot} />
-      <AssetActions symbol={snapshot.symbol} showDebate showPaper />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <BriefPanel snapshot={snapshot} stacked />
-        <AnalysisPanel snapshot={snapshot} />
-      </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <PaperPanel snapshot={snapshot} stacked />
+      <section className="flex flex-col gap-3" aria-labelledby="brief-heading">
+        <h2
+          id="brief-heading"
+          className="font-heading text-lg font-semibold tracking-tight"
+        >
+          Brief
+        </h2>
+        <BriefPanel snapshot={snapshot} />
+      </section>
+      <section className="flex flex-col gap-3" aria-labelledby="debate-heading">
+        <h2
+          id="debate-heading"
+          className="font-heading text-2xl font-semibold tracking-tight"
+        >
+          Debate
+        </h2>
+        <AnalysisPanel snapshot={snapshot} showRun />
+      </section>
+      <section className="flex flex-col gap-3" aria-labelledby="paper-heading">
+        <h2
+          id="paper-heading"
+          className="font-heading text-lg font-semibold tracking-tight"
+        >
+          Paper trade
+        </h2>
+        <PaperPanel snapshot={snapshot} showRun />
+      </section>
+      <section className="flex flex-col gap-3" aria-labelledby="journal-heading">
+        <h2 id="journal-heading" className="font-heading text-base font-medium">
+          Journal
+        </h2>
+        <JournalPanel snapshot={snapshot} />
+      </section>
+      <section className="flex flex-col gap-3" aria-labelledby="backtest-heading">
+        <h2
+          id="backtest-heading"
+          className="font-heading text-lg font-semibold tracking-tight"
+        >
+          Backtest
+        </h2>
         <BacktestPanel snapshot={snapshot} days={days} onDays={setDays} showRun />
-      </div>
-      <JournalPanel snapshot={snapshot} />
+      </section>
     </Enter>
   );
 }
