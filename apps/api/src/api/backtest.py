@@ -27,6 +27,7 @@ from api.connectors.price import (
 )
 from api.db import connect
 from api.debate import DISCLAIMER
+from api.gates import live_price
 from api.paper_trades import STARTING_CASH_USD
 
 router = APIRouter(tags=["backtests"])
@@ -361,7 +362,8 @@ def get_selected_backtest(user_id: UserId) -> BacktestOut:
 def run_selected_backtest(body: BacktestRequest, user_id: UserId) -> BacktestOut:
     symbol = _selected_symbol(user_id)
     try:
-        closes = _history_connector.fetch_daily_closes(symbol, days=body.days)
+        history = live_price(_history_connector)
+        closes = history.fetch_daily_closes(symbol, days=body.days)
     except PriceLookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
 

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 
 import { useBoard } from "@/components/board/use-board";
+import { useI18n } from "@/lib/i18n";
 import {
   AnalysisPanel,
   AssetHeader,
@@ -22,6 +23,7 @@ export function AssetDetail({ symbol }: { symbol: string }) {
   const normalized = symbol.trim().toUpperCase();
   const { snapshotFor, status } = useBoard();
   const { assets, selectAsset } = useWorkspace();
+  const { t } = useI18n();
   const attempted = useRef<string | null>(null);
 
   useEffect(() => {
@@ -40,16 +42,14 @@ export function AssetDetail({ symbol }: { symbol: string }) {
     return (
       <div className="flex flex-col gap-3">
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          Unknown asset
+          {t("asset.unknown")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Asset symbols use letters and digits, up to 20 characters.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("asset.unknownHint")}</p>
         <Link
           href="/"
           className="text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
         >
-          All assets
+          {t("asset.all")}
         </Link>
       </div>
     );
@@ -61,6 +61,7 @@ export function AssetDetail({ symbol }: { symbol: string }) {
 
 function DetailBody({ snapshotSymbol }: { snapshotSymbol: string }) {
   const { snapshotFor } = useBoard();
+  const { t } = useI18n();
   const snapshot = snapshotFor(snapshotSymbol);
   const { days, setDays } = useDetailWindow(snapshot.backtest?.days);
 
@@ -72,7 +73,7 @@ function DetailBody({ snapshotSymbol }: { snapshotSymbol: string }) {
           id="brief-heading"
           className="font-heading text-lg font-semibold tracking-tight"
         >
-          Brief
+          {t("asset.brief")}
         </h2>
         <BriefPanel snapshot={snapshot} />
       </section>
@@ -81,7 +82,7 @@ function DetailBody({ snapshotSymbol }: { snapshotSymbol: string }) {
           id="debate-heading"
           className="font-heading text-2xl font-semibold tracking-tight"
         >
-          Debate
+          {t("asset.debate")}
         </h2>
         <AnalysisPanel snapshot={snapshot} showRun />
       </section>
@@ -90,13 +91,13 @@ function DetailBody({ snapshotSymbol }: { snapshotSymbol: string }) {
           id="paper-heading"
           className="font-heading text-lg font-semibold tracking-tight"
         >
-          Paper trade
+          {t("asset.paper")}
         </h2>
         <PaperPanel snapshot={snapshot} showRun />
       </section>
       <section className="flex flex-col gap-3" aria-labelledby="journal-heading">
         <h2 id="journal-heading" className="font-heading text-base font-medium">
-          Journal
+          {t("asset.journal")}
         </h2>
         <JournalPanel snapshot={snapshot} />
       </section>
@@ -105,7 +106,7 @@ function DetailBody({ snapshotSymbol }: { snapshotSymbol: string }) {
           id="backtest-heading"
           className="font-heading text-lg font-semibold tracking-tight"
         >
-          Backtest
+          {t("asset.backtest")}
         </h2>
         <BacktestPanel snapshot={snapshot} days={days} onDays={setDays} showRun />
       </section>

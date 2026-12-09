@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import { Providers } from "@/components/providers";
+import { isLanguage, type Language } from "@/lib/messages";
 
 import "./globals.css";
 
@@ -10,9 +12,13 @@ export const metadata: Metadata = {
     "Dashboard of tracked assets, with a brief, multi-agent debate, paper trade, journal, and backtest for the one you open. Educational simulation only.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const jar = await cookies();
+  const stored = jar.get("analysis-room-language")?.value;
+  const language: Language = isLanguage(stored) ? stored : "en";
+
   return (
-    <html lang="en" data-theme="graphite-night" suppressHydrationWarning>
+    <html lang={language} data-theme="graphite-night" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -21,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="font-sans antialiased">
-        <Providers>{children}</Providers>
+        <Providers initialLanguage={language}>{children}</Providers>
       </body>
     </html>
   );

@@ -9,6 +9,7 @@ import urllib.request
 from typing import Protocol
 
 from api.env_file import load_env_file
+from api.net import open_bytes
 
 load_env_file()
 
@@ -80,8 +81,7 @@ class OpenAiCompatibleLlm:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
-                body = response.read().decode("utf-8")
+            body = open_bytes(request, timeout=self._timeout).decode("utf-8")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:200]
             raise LlmError(

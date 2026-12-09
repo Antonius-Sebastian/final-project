@@ -1,16 +1,18 @@
 /**
  * Dashboard and asset-detail view models.
  * Sample figures are used only when the watchlist is empty or unavailable.
- * Price, 24h change, sentiment, and headlines come from the selected asset.
- * Other listed assets use the journal for the latest recommendation and any
- * paper position. The 7-day line is illustrative: the quote endpoint has no
- * daily history, and a backtest run is the only caller of CoinGecko history.
+ * Price, 24h change, sentiment, and headlines come from the board endpoint
+ * for every watchlist asset. The selected asset still uses its own quote and
+ * context calls, including on-chain. The 7-day line is illustrative: the
+ * board does not fetch daily history. A backtest run is the only caller of
+ * CoinGecko history.
  */
 
 import type {
   Analysis,
   BacktestMetrics,
   BacktestRun,
+  BoardRow,
   MarketQuote,
   PaperTrade,
   SelectedContext,
@@ -37,19 +39,6 @@ export function boardStatus(input: {
     return "empty";
   }
   return "pending";
-}
-
-export function boardStatusCopy(status: BoardStatus): string {
-  if (status === "watchlist") {
-    return "Price, 24-hour change, sentiment, and headlines load for the selected asset. Other rows use the journal for the latest recommendation and any paper position. The 7-day line is a sample series, because the quote has no daily history.";
-  }
-  if (status === "unavailable") {
-    return "The watchlist could not be loaded, so sample assets stand in. Figures marked Sample are illustrative.";
-  }
-  if (status === "empty") {
-    return "Your watchlist is empty. Sample assets stand in until you add one. Figures marked Sample are illustrative.";
-  }
-  return "Loading your watchlist.";
 }
 
 export type QuoteView = {
@@ -214,6 +203,9 @@ export type WorkspaceSlice = {
   backtestPending: boolean;
   backtestLoading: boolean;
   watchlistError: string;
+  boardRows: BoardRow[];
+  boardError: string;
+  boardPending: boolean;
 };
 
 const NAMES: Record<string, string> = {
@@ -847,7 +839,7 @@ function fromListed(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
   const fills = slice.paperTrades
     .filter((trade) => trade.symbol.toUpperCase() === symbol)
     .map(fillFromTrade);
-  return {
+  const snapshot: AssetSnapshot = {
     symbol,
     name: assetName(symbol),
     sample: false,
@@ -877,6 +869,61 @@ function fromListed(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
     backtest: null,
     backtestError: null,
     backtestLoading: false,
+  };
+  return withBoardRow(snapshot, slice, symbol);
+}
+
+function withBoardRow(
+  snapshot: AssetSnapshot,
+  slice: WorkspaceSlice,
+  symbol: string,
+): AssetSnapshot {
+  const row = slice.boardRows.find((item) => item.symbol.toUpperCase() === symbol);
+  const waiting = slice.boardPending && !row;
+  const failed = !row && slice.boardError ? slice.boardError : null;
+  if (!row && !waiting && !failed) {
+    return snapshot;
+  }
+  const quote =
+    row && row.price_usd !== null
+      ? {
+          priceUsd: row.price_usd,
+          change24hPercent: row.change_24h_percent,
+          asOfLabel: row.as_of ? new Date(row.as_of).toLocaleString() : "",
+        }
+      : null;
+  const sentiment =
+    row && !row.sentiment_error && row.votes_up_percent !== null
+      ? {
+          upPercent: row.votes_up_percent,
+          downPercent: row.votes_down_percent ?? 0,
+          asOfLabel: row.sentiment_as_of
+            ? new Date(row.sentiment_as_of).toLocaleString()
+            : null,
+        }
+      : null;
+  const headlines =
+    row && !row.headlines_error
+      ? row.headlines.map((item) => ({
+          title: item.title,
+          source: item.source ?? "Source unknown",
+          when: item.published_at ? new Date(item.published_at).toLocaleString() : "",
+          href: item.url,
+        }))
+      : null;
+  return {
+    ...snapshot,
+    quote,
+    quoteError: row?.price_error ?? failed,
+    quoteLoading: waiting,
+    sparkline: quote ? weekSeries(symbol, quote.priceUsd, quote.change24hPercent) : null,
+    sparklineSample: true,
+    sentiment,
+    sentimentError: row?.sentiment_error ?? failed,
+    sentimentLoading: waiting,
+    headlines,
+    headlinesError: row?.headlines_error ?? failed,
+    headlinesLoading: waiting,
   };
 }
 

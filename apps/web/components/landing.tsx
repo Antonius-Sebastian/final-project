@@ -4,9 +4,11 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 
 export function Landing() {
   const reduceMotion = useReducedMotion();
+  const { t } = useI18n();
 
   return (
     <motion.div
@@ -17,13 +19,10 @@ export function Landing() {
     >
       <div className="flex flex-col gap-4">
         <h1 className="font-heading text-4xl font-semibold tracking-tight text-balance text-foreground md:text-5xl">
-          Read both sides before you decide.
+          {t("landing.title")}
         </h1>
         <p className="text-base leading-relaxed text-muted-foreground">
-          Analysis Room follows one asset at a time. A bullish agent and a
-          bearish agent argue it in the open. You see the recommendation and
-          its reasoning, and you can record a paper trade with virtual cash.
-          No live orders, no real funds, and no financial advice.
+          {t("landing.body")}
         </p>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -33,7 +32,7 @@ export function Landing() {
           className="h-10 px-4"
           render={<Link href="/login" />}
         >
-          Log in
+          {t("landing.login")}
         </Button>
         <Button
           nativeButton={false}
@@ -42,7 +41,7 @@ export function Landing() {
           className="h-10 px-4"
           render={<Link href="/register" />}
         >
-          Register
+          {t("landing.register")}
         </Button>
       </div>
     </motion.div>

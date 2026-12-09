@@ -33,6 +33,7 @@ from api.connectors.sentiment import (
 )
 from api.db import connect
 from api.debate import AnalysisContext, DebateResult, Recommendation, run_debate
+from api.gates import live_news, live_onchain, live_price, live_sentiment, llm_for_user
 from api.llm import LlmClient, LlmError, default_llm_client
 
 router = APIRouter(tags=["analysis"])
@@ -136,7 +137,7 @@ def _gather_context(symbol: str) -> AnalysisContext:
     change_24h_percent: float | None = None
     market_error: str | None = None
     try:
-        quote = _price_connector.fetch_quote(symbol)
+        quote = live_price(_price_connector).fetch_quote(symbol)
         price_usd = quote.price_usd
         change_24h_percent = quote.change_24h_percent
     except PriceLookupError as exc:
@@ -145,7 +146,7 @@ def _gather_context(symbol: str) -> AnalysisContext:
     headlines: list[str] = []
     news_error: str | None = None
     try:
-        for item in _news_connector.fetch_news(symbol):
+        for item in live_news(_news_connector).fetch_news(symbol):
             headlines.append(item.title)
     except NewsLookupError as exc:
         news_error = str(exc)
@@ -154,7 +155,7 @@ def _gather_context(symbol: str) -> AnalysisContext:
     votes_down_percent: float | None = None
     sentiment_error: str | None = None
     try:
-        snapshot = _sentiment_connector.fetch_sentiment(symbol)
+        snapshot = live_sentiment(_sentiment_connector).fetch_sentiment(symbol)
         votes_up_percent = snapshot.votes_up_percent
         votes_down_percent = snapshot.votes_down_percent
     except SentimentLookupError as exc:
@@ -163,7 +164,7 @@ def _gather_context(symbol: str) -> AnalysisContext:
     onchain_lines: tuple[str, ...] = ()
     onchain_error: str | None = None
     try:
-        snapshot = _onchain_connector.fetch_onchain(symbol)
+        snapshot = live_onchain(_onchain_connector).fetch_onchain(symbol)
         parts = [f"{metric.label} {metric.value:.0f}" for metric in snapshot.metrics]
         onchain_lines = (
             f"{'; '.join(parts)} as of {snapshot.as_of.date().isoformat()}",
@@ -326,7 +327,11 @@ def run_selected_analysis(user_id: UserId) -> AnalysisOut:
     symbol = _selected_symbol(user_id)
     ctx = _gather_context(symbol)
     try:
-        result = run_debate(_llm_client, ctx)
+        if _llm_client is default_llm_client:
+            client = llm_for_user(user_id)
+        else:
+            client = _llm_client
+        result = run_debate(client, ctx)
     except LlmError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
     analysis_id, created_at = _persist_analysis(user_id, result)

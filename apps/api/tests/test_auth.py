@@ -24,6 +24,8 @@ _METRICS = {
 
 def setup_function() -> None:
     os.environ["SESSION_COOKIE_SECURE"] = "false"
+    os.environ.pop("SUPERUSER_EMAIL", None)
+    os.environ["PASSWORD_RESET_REVEAL"] = "true"
     with connect() as conn:
         wipe(conn)
         conn.commit()
@@ -37,7 +39,13 @@ def test_register_login_logout_and_session() -> None:
     )
     assert registered.status_code == 201
     body = registered.json()
-    assert body == {"id": body["id"], "email": "ada@example.com"}
+    assert body["email"] == "ada@example.com"
+    assert body["username"] is None
+    assert body["language"] == "en"
+    assert body["is_superuser"] is False
+    assert body["totp_enabled"] is False
+    assert body["byok_last4"] is None
+    assert body["byok_allowed"] is True
     assert "password" not in body
     cookie = registered.headers["set-cookie"].lower()
     assert "session=" in cookie

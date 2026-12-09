@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { useTour } from "@/components/help-tour";
 import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,52 +14,27 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useI18n } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/messages";
 
-const FLOW = [
-  "Register or log in. Your watchlist, journal, and paper account stay on that login.",
-  "Add an asset on the dashboard. Choosing it loads the live price, sentiment, and headlines in the preview.",
-  "Open the asset page for the brief, including on-chain activity, then the debate.",
-  "Run the four-agent debate: bullish, bearish, trader, then risk-management.",
-  "Record a paper trade if you want a simulated execution of the recommendation.",
-  "Review the journal and the paper account.",
-  "Run a backtest against buy-and-hold for the same asset and window.",
-] as const;
+const STEPS: MessageKey[] = [
+  "help.s1",
+  "help.s2",
+  "help.s3",
+  "help.s4",
+  "help.s5",
+  "help.s6",
+  "help.s7",
+];
 
-const PAGES: { href: string | null; label: string; summary: string }[] = [
-  {
-    href: "/",
-    label: "Dashboard",
-    summary:
-      "Add and remove assets. The list stays on screen with a preview: price, 24-hour change, a 7-day line, sentiment, the latest recommendation, paper position, and a headline teaser.",
-  },
-  {
-    href: null,
-    label: "Asset detail",
-    summary:
-      "Open an asset from the dashboard. The page holds the brief (price, sentiment, news, and on-chain), the debate, the paper trade, journal entries for that asset, and the backtest. The address is /assets/ followed by the symbol. A failed price, news, sentiment, on-chain, or debate stays in that section.",
-  },
-  {
-    href: "/journal",
-    label: "Journal",
-    summary: "Past analyses and recommendations across every asset.",
-  },
-  {
-    href: "/account",
-    label: "Paper account",
-    summary:
-      "Virtual cash, open paper positions, and simulated executions. Nothing here places a live order.",
-  },
-  {
-    href: "/settings",
-    label: "Settings",
-    summary:
-      "The email on this login, and a form to change the password. Bring-your-own-key, language, and preferences are marked not live.",
-  },
-  {
-    href: "/help",
-    label: "Help",
-    summary: "What this app is, and the order to follow for one asset.",
-  },
+const PAGES: { href: string | null; label: MessageKey; summary: MessageKey }[] = [
+  { href: "/", label: "help.pageDashboard", summary: "help.pageDashboardBody" },
+  { href: null, label: "help.pageAsset", summary: "help.pageAssetBody" },
+  { href: "/journal", label: "help.pageJournal", summary: "help.pageJournalBody" },
+  { href: "/account", label: "help.pageAccount", summary: "help.pageAccountBody" },
+  { href: "/settings", label: "help.pageSettings", summary: "help.pageSettingsBody" },
+  { href: "/help", label: "help.pageHelp", summary: "help.pageHelpBody" },
+  { href: "/docs", label: "help.pageDocs", summary: "help.pageDocsBody" },
 ];
 
 function Settle({ index, children }: { index: number; children: ReactNode }) {
@@ -80,68 +56,61 @@ function Settle({ index, children }: { index: number; children: ReactNode }) {
 }
 
 export function HelpSection() {
+  const { t } = useI18n();
+  const tour = useTour();
+
   return (
     <PageFrame
-      title="Help"
-      description="Paper trading only. This is decision support and education, not financial advice."
+      title={t("help.title")}
+      description={t("help.description")}
       action={
-        <Button nativeButton={false} render={<Link href="/" />}>
-          Open the dashboard
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={tour.start}>
+            {t("help.tour")}
+          </Button>
+          <Button nativeButton={false} variant="outline" render={<Link href="/docs" />}>
+            {t("help.docs")}
+          </Button>
+          <Button nativeButton={false} variant="outline" render={<Link href="/" />}>
+            {t("help.dashboard")}
+          </Button>
+        </div>
       }
     >
       <div className="flex flex-col gap-4">
         <Settle index={0}>
           <Card>
             <CardHeader>
-              <CardTitle>What this is</CardTitle>
-              <CardDescription>
-                A workspace for the assets you track. One selected asset drives
-                the live brief, the debate, and the paper trade.
-              </CardDescription>
+              <CardTitle>{t("help.whatTitle")}</CardTitle>
+              <CardDescription>{t("help.whatBody")}</CardDescription>
             </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              No live orders, no real funds, and no financial advice. You keep
-              the final decision. Sign in so the watchlist and the paper
-              account stay yours. Older addresses such as /watchlist, /brief,
-              /analysis, /paper, and /backtest open the dashboard or the
-              selected asset.
-            </CardContent>
           </Card>
         </Settle>
-
         <Settle index={1}>
           <Card>
             <CardHeader>
-              <CardTitle>Suggested flow</CardTitle>
-              <CardDescription>
-                Follow one asset in this order. Dashboard, Journal, Paper
-                account, Settings, and Help stay in the sidebar.
-              </CardDescription>
+              <CardTitle>{t("help.flowTitle")}</CardTitle>
+              <CardDescription>{t("help.flowBody")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ol className="flex flex-col gap-2 text-sm">
-                {FLOW.map((step, index) => (
+                {STEPS.map((step, index) => (
                   <li key={step} className="flex items-start gap-2">
                     <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[0.7rem] text-muted-foreground">
                       {index + 1}
                     </span>
-                    <span>{step}</span>
+                    <span>{t(step)}</span>
                   </li>
                 ))}
               </ol>
             </CardContent>
           </Card>
         </Settle>
-
         <Settle index={2}>
           <Card>
             <CardHeader>
-              <CardTitle>Pages</CardTitle>
-              <CardDescription>
-                The dashboard is home. The asset page holds the work for one
-                symbol.
-              </CardDescription>
+              <CardTitle>{t("help.pagesTitle")}</CardTitle>
+              <CardDescription>{t("help.pagesBody")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ul className="flex flex-col gap-3">
@@ -152,12 +121,12 @@ export function HelpSection() {
                         href={page.href}
                         className="font-medium text-foreground no-underline transition-colors duration-150 hover:text-primary"
                       >
-                        {page.label}
+                        {t(page.label)}
                       </Link>
                     ) : (
-                      <p className="font-medium text-foreground">{page.label}</p>
+                      <p className="font-medium text-foreground">{t(page.label)}</p>
                     )}
-                    <p className="text-muted-foreground">{page.summary}</p>
+                    <p className="text-muted-foreground">{t(page.summary)}</p>
                   </li>
                 ))}
               </ul>

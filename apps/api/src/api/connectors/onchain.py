@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
+from api.net import open_bytes
+
 _METRICS = (
     ("AdrActCnt", "Active addresses"),
     ("TxCnt", "Transactions"),
@@ -151,8 +153,7 @@ class CoinMetricsOnChainConnector:
             headers={"Accept": "application/json", "User-Agent": "final-project-api"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
-                body = response.read().decode("utf-8")
+            body = open_bytes(request, timeout=self._timeout).decode("utf-8")
         except urllib.error.HTTPError as exc:
             raise OnChainLookupError(message_for_http(symbol, exc.code)) from exc
         except urllib.error.URLError as exc:

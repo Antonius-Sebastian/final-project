@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { useBoard } from "@/components/board/use-board";
+import { useI18n } from "@/lib/i18n";
 import {
   actionLabel,
   BoardNote,
@@ -36,6 +37,7 @@ import { cn } from "@/lib/utils";
 
 export function Dashboard() {
   const data = useBoard();
+  const { t } = useI18n();
   const { assets, symbol, setSymbol, error, addAsset, selectAsset, removeAsset } =
     useWorkspace();
   const [focusSymbol, setFocusSymbol] = useState<string | null>(null);
@@ -90,18 +92,15 @@ export function Dashboard() {
     <Enter className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
-          Dashboard
+          {t("dash.title")}
         </h1>
-        <p className="max-w-2xl text-base text-muted-foreground">
-          Add the assets you track. Preview one beside the list, then open the
-          full page for the brief, the debate, the paper trade, and the backtest.
-        </p>
+        <p className="max-w-2xl text-base text-muted-foreground">{t("dash.description")}</p>
         <BoardNote status={data.status} />
       </header>
 
       <form className="flex flex-wrap items-end gap-3" onSubmit={addAsset}>
         <div className="flex w-32 flex-col gap-2">
-          <Label htmlFor="symbol">Symbol</Label>
+          <Label htmlFor="symbol">{t("dash.symbol")}</Label>
           <Input
             id="symbol"
             name="symbol"
@@ -112,7 +111,7 @@ export function Dashboard() {
             spellCheck={false}
           />
         </div>
-        <Button type="submit">Add</Button>
+        <Button type="submit">{t("dash.add")}</Button>
       </form>
       {error ? (
         <Alert variant="destructive">
@@ -127,7 +126,7 @@ export function Dashboard() {
         </div>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <ul className="flex flex-col gap-2" aria-label="Assets">
+          <ul className="flex flex-col gap-2" aria-label={t("dash.assets")}>
             {data.rows.map((row) => {
               const active = focus?.symbol === row.symbol;
               const asset = assets.find(
@@ -186,8 +185,8 @@ export function Dashboard() {
                         <span className="truncate">{row.name}</span>
                         <span>
                           {row.recommendation
-                            ? actionLabel(row.recommendation.action)
-                            : "None yet"}
+                            ? actionLabel(row.recommendation.action, t)
+                            : t("dash.none")}
                         </span>
                       </span>
                     </button>
@@ -199,7 +198,7 @@ export function Dashboard() {
                           size="sm"
                           onClick={() => void removeAsset(asset.id)}
                         >
-                          Remove
+                          {t("dash.remove")}
                         </Button>
                       ) : null}
                     </div>
@@ -213,7 +212,7 @@ export function Dashboard() {
             {focus ? (
               <Preview snapshot={focus} />
             ) : (
-              <p className="text-sm text-muted-foreground">No assets to preview.</p>
+              <p className="text-sm text-muted-foreground">{t("dash.empty")}</p>
             )}
           </div>
         </div>
@@ -223,6 +222,7 @@ export function Dashboard() {
 }
 
 function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
+  const { t } = useI18n();
   return (
     <Card>
       <CardHeader>
@@ -252,7 +252,7 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
                     changeClass(snapshot.quote.change24hPercent),
                   )}
                 >
-                  24h {formatChange(snapshot.quote.change24hPercent)}
+                  {t("dash.day")} {formatChange(snapshot.quote.change24hPercent)}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {snapshot.quote.asOfLabel}
@@ -275,15 +275,15 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
                   snapshot.quoteError ? "text-destructive" : "text-muted-foreground",
                 )}
               >
-                {snapshot.quoteError ?? "No price yet"}
+                {snapshot.quoteError ?? t("dash.noPrice")}
               </p>
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <p className="text-xs text-muted-foreground">Paper position</p>
+            <p className="text-xs text-muted-foreground">{t("dash.position")}</p>
             <p className="font-medium">
               {snapshot.positionLoading
-                ? "Loading…"
+                ? t("dash.loading")
                 : positionLabel(snapshot.positionQuantity, snapshot.symbol)}
             </p>
             {snapshot.sentiment ? (
@@ -293,7 +293,7 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
                   down={snapshot.sentiment.downPercent}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {formatPercent(snapshot.sentiment.upPercent)} up
+                  {formatPercent(snapshot.sentiment.upPercent)} {t("dash.up")}
                 </p>
               </>
             ) : (
@@ -306,8 +306,8 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
                 )}
               >
                 {snapshot.sentimentLoading
-                  ? "Loading sentiment…"
-                  : (snapshot.sentimentError ?? "No sentiment yet")}
+                  ? t("dash.loadingSentiment")
+                  : (snapshot.sentimentError ?? t("dash.noSentiment"))}
               </p>
             )}
           </div>
@@ -316,7 +316,7 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
         <RecommendationSummary snapshot={snapshot} />
 
         <div className="flex flex-col gap-2">
-          <h2 className="font-heading text-sm font-medium">Headlines</h2>
+          <h2 className="font-heading text-sm font-medium">{t("dash.headlines")}</h2>
           <HeadlineList snapshot={snapshot} limit={2} />
         </div>
 
@@ -325,7 +325,7 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
           className="self-start"
           render={<Link href={`/assets/${snapshot.symbol.toLowerCase()}`} />}
         >
-          Open
+          {t("dash.open")}
         </Button>
       </CardContent>
     </Card>

@@ -4,6 +4,7 @@ from api.env_file import load_env_file
 
 load_env_file()
 
+from api.admin import router as admin_router  # noqa: E402
 from api.analysis import router as analysis_router  # noqa: E402
 from api.auth import router as auth_router  # noqa: E402
 from api.backtest import router as backtest_router  # noqa: E402
@@ -25,6 +26,7 @@ async def private_responses(request: Request, call_next):
 
 
 app.include_router(auth_router)
+app.include_router(admin_router)
 app.include_router(watchlist_router)
 app.include_router(market_router)
 app.include_router(context_router)

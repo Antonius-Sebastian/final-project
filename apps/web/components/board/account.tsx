@@ -10,6 +10,8 @@ import {
   SourceBadge,
 } from "@/components/board/shared";
 import { useBoard } from "@/components/board/use-board";
+import { useI18n } from "@/lib/i18n";
+import { fill } from "@/lib/messages";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Card,
@@ -28,20 +30,18 @@ import { formatUsd } from "@/lib/format";
 
 export function JournalScreen() {
   const { account } = useBoard();
+  const { t } = useI18n();
 
   return (
     <Enter className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
-            Journal
+            {t("journal.title")}
           </h1>
           <SourceBadge sample={account.sample} />
         </div>
-        <p className="max-w-2xl text-base text-muted-foreground">
-          Past analyses and recommendations across assets. Open an asset for
-          the debate that produced the entry.
-        </p>
+        <p className="max-w-2xl text-base text-muted-foreground">{t("journal.description")}</p>
       </header>
       {account.error ? (
         <Alert variant="destructive">
@@ -51,11 +51,8 @@ export function JournalScreen() {
       {account.entries.length === 0 ? (
         <Empty className="border border-dashed">
           <EmptyHeader>
-            <EmptyTitle>No journal entries</EmptyTitle>
-            <EmptyDescription>
-              Run a debate on an asset and the recommendation will be recorded
-              here.
-            </EmptyDescription>
+            <EmptyTitle>{t("journal.emptyTitle")}</EmptyTitle>
+            <EmptyDescription>{t("journal.emptyBody")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -66,13 +63,13 @@ export function JournalScreen() {
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle>
-                      {entry.symbol} · {actionLabel(entry.action)}
+                      {entry.symbol} · {actionLabel(entry.action, t)}
                     </CardTitle>
                     <Link
                       href={`/assets/${entry.symbol.toLowerCase()}`}
                       className="text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
                     >
-                      Open {entry.symbol}
+                      {fill(t("journal.open"), { symbol: entry.symbol })}
                     </Link>
                   </div>
                   <CardDescription>{entry.when}</CardDescription>
@@ -107,20 +104,18 @@ export function JournalScreen() {
 
 export function AccountScreen() {
   const { account } = useBoard();
+  const { t } = useI18n();
 
   return (
     <Enter className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
-            Paper account
+            {t("account.title")}
           </h1>
           <SourceBadge sample={account.sample} />
         </div>
-        <p className="max-w-2xl text-base text-muted-foreground">
-          Virtual cash, open paper positions, and simulated executions. Nothing
-          here places a live order.
-        </p>
+        <p className="max-w-2xl text-base text-muted-foreground">{t("account.description")}</p>
       </header>
       {account.error ? (
         <Alert variant="destructive">
@@ -129,16 +124,14 @@ export function AccountScreen() {
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>Virtual cash</CardTitle>
+          <CardTitle>{t("account.cash")}</CardTitle>
           <CardDescription>
-            {account.sample
-              ? "Sample balance, shown because the watchlist is empty or unavailable."
-              : "Balance of the paper account."}
+            {account.sample ? t("account.cashSample") : t("account.cashLive")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {account.cashLoading || account.cashUsd === null ? (
-            <p className="text-sm text-muted-foreground">Loading cash…</p>
+            <p className="text-sm text-muted-foreground">{t("account.loading")}</p>
           ) : (
             <p className="font-heading text-4xl font-semibold tracking-tight">
               {formatUsd(account.cashUsd)}
@@ -148,12 +141,12 @@ export function AccountScreen() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Positions</CardTitle>
-          <CardDescription>Open paper quantity by asset.</CardDescription>
+          <CardTitle>{t("account.positions")}</CardTitle>
+          <CardDescription>{t("account.positionsHint")}</CardDescription>
         </CardHeader>
         <CardContent>
           {account.positions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No open paper positions.</p>
+            <p className="text-sm text-muted-foreground">{t("account.none")}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {account.positions.map((position) => (
@@ -181,12 +174,12 @@ export function AccountScreen() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Paper trades</CardTitle>
-          <CardDescription>Newest simulated executions first when live.</CardDescription>
+          <CardTitle>{t("account.trades")}</CardTitle>
+          <CardDescription>{t("account.tradesHint")}</CardDescription>
         </CardHeader>
         <CardContent>
           {account.fills.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No paper trades yet.</p>
+            <p className="text-sm text-muted-foreground">{t("account.noTrades")}</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {account.fills.map((fill) => (
@@ -195,7 +188,7 @@ export function AccountScreen() {
                   className="flex flex-col gap-1 rounded-lg border border-border px-3 py-2"
                 >
                   <strong>
-                    {fill.symbol} · {actionLabel(fill.action)}
+                    {fill.symbol} · {actionLabel(fill.action, t)}
                   </strong>
                   <span className="text-sm">
                     {formatQuantity(fill.quantity)} @ {formatUsd(fill.priceUsd)} (

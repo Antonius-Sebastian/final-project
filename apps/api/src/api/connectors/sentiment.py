@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
+from api.net import open_bytes
+
 
 class SentimentLookupError(Exception):
     """The provider could not resolve or score the asset."""
@@ -100,8 +102,7 @@ class CoinGeckoSentimentConnector:
             headers={"Accept": "application/json", "User-Agent": "final-project-api"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
-                body = response.read().decode("utf-8")
+            body = open_bytes(request, timeout=self._timeout).decode("utf-8")
         except urllib.error.HTTPError as exc:
             raise SentimentLookupError(
                 f"Sentiment provider returned HTTP {exc.code}."

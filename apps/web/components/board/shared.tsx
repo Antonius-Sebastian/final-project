@@ -17,13 +17,14 @@ import {
   turnRoleTone,
 } from "@/lib/format";
 import {
-  boardStatusCopy,
   type AssetSnapshot,
   type BoardStatus,
   type MetricView,
   type RecommendationView,
 } from "@/lib/board";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
+import { fill, type MessageKey } from "@/lib/messages";
 import { useWorkspace } from "@/lib/workspace-context";
 
 export const WINDOWS = [7, 30, 90] as const;
@@ -54,20 +55,28 @@ export function Enter({
 }
 
 export function SourceBadge({ sample }: { sample: boolean }) {
+  const { t } = useI18n();
   return (
     <Badge
       variant="outline"
       className={sample ? "text-muted-foreground" : "text-primary"}
     >
-      {sample ? "Sample" : "Live"}
+      {sample ? t("common.sample") : t("common.live")}
     </Badge>
   );
 }
 
 export function BoardNote({ status }: { status: BoardStatus }) {
-  return (
-    <p className="max-w-3xl text-sm text-muted-foreground">{boardStatusCopy(status)}</p>
-  );
+  const { t } = useI18n();
+  const key =
+    status === "watchlist"
+      ? "dash.noteWatch"
+      : status === "unavailable"
+        ? "dash.noteDown"
+        : status === "empty"
+          ? "dash.noteEmpty"
+          : "dash.notePending";
+  return <p className="max-w-3xl text-sm text-muted-foreground">{t(key)}</p>;
 }
 
 export function changeClass(value: number | null | undefined): string {
@@ -108,6 +117,7 @@ export function Sparkline({
   height?: number;
   sample?: boolean;
 }) {
+  const { t } = useI18n();
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || Math.max(Math.abs(max) * 0.01, 0.01);
@@ -145,33 +155,43 @@ export function Sparkline({
         />
       </svg>
       {sample ? (
-        <span className="text-[0.65rem] font-medium text-muted-foreground">Sample</span>
+        <span className="text-[0.65rem] font-medium text-muted-foreground">
+          {t("common.sample")}
+        </span>
       ) : null}
     </span>
   );
 }
 
-export function actionLabel(action: string): string {
+type Translate = (key: MessageKey) => string;
+
+export function actionLabel(action: string, t: Translate): string {
   const value = action.toLowerCase();
-  if (value === "buy" || value === "sell" || value === "hold") {
-    return value.charAt(0).toUpperCase() + value.slice(1);
+  if (value === "buy") {
+    return t("common.buy");
+  }
+  if (value === "sell") {
+    return t("common.sell");
+  }
+  if (value === "hold") {
+    return t("common.hold");
   }
   return action;
 }
 
-export function roleLabel(role: string): string {
+export function roleLabel(role: string, t: Translate): string {
   const key = role.toLowerCase();
   if (key.includes("bull")) {
-    return "Bullish agent";
+    return t("common.bull");
   }
   if (key.includes("bear")) {
-    return "Bearish agent";
+    return t("common.bear");
   }
   if (key.includes("risk")) {
-    return "Risk-management agent";
+    return t("common.risk");
   }
   if (key.includes("trader")) {
-    return "Trader agent";
+    return t("common.trader");
   }
   return role;
 }
@@ -188,7 +208,8 @@ export function SentimentBar({ up, down }: { up: number; down: number }) {
 }
 
 export function ActionBadge({ action }: { action: string }) {
-  return <Badge variant="secondary">{actionLabel(action)}</Badge>;
+  const { t } = useI18n();
+  return <Badge variant="secondary">{actionLabel(action, t)}</Badge>;
 }
 
 function QuoteFigure({ snapshot, align }: { snapshot: AssetSnapshot; align: "start" | "end" }) {
@@ -289,6 +310,7 @@ export function AssetActions({
   select?: boolean;
   showNote?: boolean;
 }) {
+  const { t } = useI18n();
   const {
     assets,
     selected,
@@ -309,11 +331,11 @@ export function AssetActions({
   );
   const isSelected = selected?.symbol.toUpperCase() === symbol.toUpperCase();
   const note = !asset
-    ? `${symbol} is sample data. Add it on the dashboard to track it and run the agents.`
+    ? fill(t("common.sampleNote"), { symbol })
     : !isSelected
-      ? "Select this asset to load its live price, sentiment, and headlines."
+      ? t("common.selectFirst")
       : showPaper && !analysis
-        ? "Run the debate before recording a paper trade."
+        ? t("common.debateFirst")
         : null;
 
   return (
@@ -321,7 +343,7 @@ export function AssetActions({
       <div className="flex flex-wrap gap-2">
         {select && asset && !isSelected ? (
           <Button type="button" onClick={() => void selectAsset(asset.id)}>
-            Select {symbol}
+            {fill(t("common.select"), { symbol })}
           </Button>
         ) : null}
         {showDebate ? (
@@ -330,7 +352,9 @@ export function AssetActions({
             disabled={!isSelected || analysisPending}
             onClick={() => void runDebate()}
           >
-            {isSelected && analysisPending ? "Running debate…" : "Run debate"}
+            {isSelected && analysisPending
+              ? t("common.runningDebate")
+              : t("common.runDebate")}
           </Button>
         ) : null}
         {showPaper ? (
@@ -340,7 +364,9 @@ export function AssetActions({
             disabled={!isSelected || !analysis || paperPending}
             onClick={() => void runPaperTrade()}
           >
-            {isSelected && paperPending ? "Recording…" : "Record paper trade"}
+            {isSelected && paperPending
+              ? t("common.recording")
+              : t("common.record")}
           </Button>
         ) : null}
         {showBacktest ? (
@@ -350,7 +376,9 @@ export function AssetActions({
             disabled={!isSelected || backtestPending}
             onClick={() => void runBacktest(days)}
           >
-            {isSelected && backtestPending ? "Running…" : `Run ${days}-day backtest`}
+            {isSelected && backtestPending
+              ? t("common.running")
+              : fill(t("common.backtest"), { days: String(days) })}
           </Button>
         ) : null}
       </div>
@@ -570,6 +598,7 @@ export function AnalysisPanel({
 }
 
 function RecommendationBody({ recommendation }: { recommendation: RecommendationView }) {
+  const { t } = useI18n();
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -641,7 +670,7 @@ function RecommendationBody({ recommendation }: { recommendation: Recommendation
                     tone === "bearish" && "text-bearish",
                   )}
                 >
-                  <span>{roleLabel(turn.role)}</span>
+                  <span>{roleLabel(turn.role, t)}</span>
                   <span className="text-muted-foreground">
                     · {turn.kind} · round {turn.round}
                   </span>
@@ -706,6 +735,7 @@ export function PaperPanel({
   snapshot: AssetSnapshot;
   showRun?: boolean;
 }) {
+  const { t } = useI18n();
   const notional =
     snapshot.positionQuantity && snapshot.quote
       ? snapshot.positionQuantity * snapshot.quote.priceUsd
@@ -771,7 +801,7 @@ export function PaperPanel({
             {snapshot.fills.map((fill) => (
               <li key={fill.id} className="flex flex-col gap-1 py-3">
                 <strong>
-                  {fill.symbol} · {actionLabel(fill.action)}
+                  {fill.symbol} · {actionLabel(fill.action, t)}
                 </strong>
                 <span className="text-sm tabular-nums">
                   {formatQuantity(fill.quantity)} @ {formatUsd(fill.priceUsd)} (
@@ -788,6 +818,7 @@ export function PaperPanel({
 }
 
 export function JournalPanel({ snapshot }: { snapshot: AssetSnapshot }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-2xl text-sm text-muted-foreground">
@@ -803,7 +834,7 @@ export function JournalPanel({ snapshot }: { snapshot: AssetSnapshot }) {
             <li key={entry.id} className="flex flex-col gap-2 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <strong>
-                  {entry.symbol} · {actionLabel(entry.action)}
+                  {entry.symbol} · {actionLabel(entry.action, t)}
                 </strong>
                 <span className="text-xs text-muted-foreground">{entry.when}</span>
               </div>

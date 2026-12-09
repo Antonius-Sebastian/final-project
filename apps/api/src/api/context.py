@@ -21,6 +21,7 @@ from api.connectors.sentiment import (
     default_sentiment_connector,
 )
 from api.db import connect
+from api.gates import live_news, live_onchain, live_sentiment
 
 router = APIRouter(tags=["context"])
 
@@ -42,6 +43,14 @@ def set_sentiment_connector(connector: SentimentConnector) -> None:
 def set_onchain_connector(connector: OnChainConnector) -> None:
     global _onchain_connector
     _onchain_connector = connector
+
+
+def news_connector() -> NewsConnector:
+    return _news_connector
+
+
+def sentiment_connector() -> SentimentConnector:
+    return _sentiment_connector
 
 
 class NewsItemOut(BaseModel):
@@ -112,7 +121,7 @@ def selected_context(user_id: UserId) -> SelectedContextOut:
     news_items: list[NewsItemOut] = []
     news_error: str | None = None
     try:
-        for item in _news_connector.fetch_news(symbol):
+        for item in live_news(_news_connector).fetch_news(symbol):
             news_items.append(
                 NewsItemOut(
                     title=item.title,
@@ -131,7 +140,7 @@ def selected_context(user_id: UserId) -> SelectedContextOut:
         error=None,
     )
     try:
-        snapshot = _sentiment_connector.fetch_sentiment(symbol)
+        snapshot = live_sentiment(_sentiment_connector).fetch_sentiment(symbol)
         sentiment = SentimentSectionOut(
             votes_up_percent=snapshot.votes_up_percent,
             votes_down_percent=snapshot.votes_down_percent,
@@ -148,7 +157,7 @@ def selected_context(user_id: UserId) -> SelectedContextOut:
 
     onchain = OnChainSectionOut(metrics=[], as_of=None, error=None)
     try:
-        snapshot = _onchain_connector.fetch_onchain(symbol)
+        snapshot = live_onchain(_onchain_connector).fetch_onchain(symbol)
         onchain = OnChainSectionOut(
             metrics=[
                 OnChainMetricOut(label=metric.label, value=metric.value)

@@ -10,17 +10,31 @@ import {
   type ReactNode,
 } from "react";
 
+import type { Language } from "@/lib/messages";
+
 export type SessionUser = {
   id: number;
   email: string;
+  username: string | null;
+  language: Language;
+  is_superuser: boolean;
+  totp_enabled: boolean;
+  byok_last4: string | null;
+  byok_allowed: boolean;
 };
 
 type AuthValue = {
   user: SessionUser | null;
   ready: boolean;
-  register: (email: string, password: string) => Promise<string>;
-  login: (email: string, password: string) => Promise<string>;
+  register: (
+    email: string,
+    password: string,
+    extras?: { username?: string; language?: Language },
+  ) => Promise<string>;
+  login: (email: string, password: string) => Promise<{ error: string; challenge: string }>;
+  completeTotp: (challenge: string, code: string) => Promise<string>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<string>;
+  replaceUser: (next: SessionUser | null) => void;
   logout: () => Promise<void>;
   noteSignedOut: () => void;
 };
@@ -49,35 +63,12 @@ function errorMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
-async function submitAuth(
-  path: string,
-  email: string,
-  password: string,
-): Promise<{ user: SessionUser | null; error: string }> {
-  let response: Response;
+async function readError(response: Response, fallback: string): Promise<string> {
   try {
-    response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+    return errorMessage(await response.json(), fallback);
   } catch {
-    return { user: null, error: "The account service is unavailable." };
+    return fallback;
   }
-  if (!response.ok) {
-    let body: unknown = null;
-    try {
-      body = await response.json();
-    } catch {
-      body = null;
-    }
-    return {
-      user: null,
-      error: errorMessage(body, "Could not sign in."),
-    };
-  }
-  const user = (await response.json()) as SessionUser;
-  return { user, error: "" };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -114,20 +105,77 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const register = useCallback(async (email: string, password: string) => {
-    const result = await submitAuth("/api/auth/register", email, password);
-    if (result.user) {
-      setUser(result.user);
-    }
-    return result.error;
-  }, []);
+  const register = useCallback(
+    async (
+      email: string,
+      password: string,
+      extras?: { username?: string; language?: Language },
+    ) => {
+      let response: Response;
+      try {
+        response = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            password,
+            username: extras?.username || null,
+            language: extras?.language,
+          }),
+        });
+      } catch {
+        return "The account service is unavailable.";
+      }
+      if (!response.ok) {
+        return readError(response, "Could not create the account.");
+      }
+      setUser((await response.json()) as SessionUser);
+      return "";
+    },
+    [],
+  );
 
   const login = useCallback(async (email: string, password: string) => {
-    const result = await submitAuth("/api/auth/login", email, password);
-    if (result.user) {
-      setUser(result.user);
+    let response: Response;
+    try {
+      response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      return { error: "The account service is unavailable.", challenge: "" };
     }
-    return result.error;
+    if (!response.ok) {
+      return { error: await readError(response, "Could not sign in."), challenge: "" };
+    }
+    const body = (await response.json()) as SessionUser & {
+      totp_required?: boolean;
+      challenge?: string;
+    };
+    if (body.totp_required && body.challenge) {
+      return { error: "", challenge: body.challenge };
+    }
+    setUser(body);
+    return { error: "", challenge: "" };
+  }, []);
+
+  const completeTotp = useCallback(async (challenge: string, code: string) => {
+    let response: Response;
+    try {
+      response = await fetch("/api/auth/login/totp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challenge, code }),
+      });
+    } catch {
+      return "The account service is unavailable.";
+    }
+    if (!response.ok) {
+      return readError(response, "Could not sign in.");
+    }
+    setUser((await response.json()) as SessionUser);
+    return "";
   }, []);
 
   const changePassword = useCallback(
@@ -146,31 +194,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return "The account service is unavailable.";
       }
       if (response.status === 401) {
-        let body: unknown = null;
-        try {
-          body = await response.json();
-        } catch {
-          body = null;
-        }
-        const message = errorMessage(body, "Could not change the password.");
+        const message = await readError(response, "Could not change the password.");
         if (message === "Sign in to continue.") {
           setUser(null);
         }
         return message;
       }
       if (!response.ok) {
-        let body: unknown = null;
-        try {
-          body = await response.json();
-        } catch {
-          body = null;
-        }
-        return errorMessage(body, "Could not change the password.");
+        return readError(response, "Could not change the password.");
       }
       return "";
     },
     [],
   );
+
+  const replaceUser = useCallback((next: SessionUser | null) => {
+    setUser(next);
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -188,8 +228,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({       user, ready, register, login, changePassword, logout, noteSignedOut }),
-    [user, ready, register, login, changePassword, logout, noteSignedOut],
+    () => ({
+      user,
+      ready,
+      register,
+      login,
+      completeTotp,
+      changePassword,
+      replaceUser,
+      logout,
+      noteSignedOut,
+    }),
+    [
+      user,
+      ready,
+      register,
+      login,
+      completeTotp,
+      changePassword,
+      replaceUser,
+      logout,
+      noteSignedOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

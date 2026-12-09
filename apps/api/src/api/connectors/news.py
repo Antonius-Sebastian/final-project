@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Protocol
 
+from api.net import open_bytes
+
 
 class NewsLookupError(Exception):
     """The provider could not return news for the asset."""
@@ -90,8 +92,7 @@ class GoogleNewsRssConnector:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
-                body = response.read()
+            body = open_bytes(request, timeout=self._timeout)
         except urllib.error.HTTPError as exc:
             raise NewsLookupError(f"News provider returned HTTP {exc.code}.") from exc
         except urllib.error.URLError as exc:

@@ -42,6 +42,9 @@ export function useBoard(): {
     backtestPending: workspace.backtestPending,
     backtestLoading: workspace.backtestLoading,
     watchlistError: workspace.error,
+    boardRows: workspace.boardRows,
+    boardError: workspace.boardError,
+    boardPending: workspace.boardPending,
   };
   const status = boardStatus({
     assetCount: workspace.assets.length,

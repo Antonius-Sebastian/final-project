@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { ColorModeToggle } from "@/components/color-mode-toggle";
+import { LanguageSelect } from "@/components/language-select";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -18,37 +19,63 @@ import {
 } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth-context";
 import { guestRedirect } from "@/lib/guest-access";
+import { useI18n } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+const NAV: {
+  href: string;
+  label: MessageKey;
+  tour: string;
+  current: (pathname: string) => boolean;
+  admin?: boolean;
+}[] = [
   {
     href: "/",
-    label: "Dashboard",
-    current: (pathname: string) => pathname === "/" || pathname.startsWith("/assets"),
+    label: "shell.dashboard",
+    tour: "dashboard",
+    current: (pathname) => pathname === "/" || pathname.startsWith("/assets"),
   },
   {
     href: "/journal",
-    label: "Journal",
-    current: (pathname: string) => pathname.startsWith("/journal"),
+    label: "shell.journal",
+    tour: "journal",
+    current: (pathname) => pathname.startsWith("/journal"),
   },
   {
     href: "/account",
-    label: "Paper account",
-    current: (pathname: string) => pathname.startsWith("/account"),
+    label: "shell.account",
+    tour: "account",
+    current: (pathname) => pathname.startsWith("/account"),
   },
   {
     href: "/settings",
-    label: "Settings",
-    current: (pathname: string) => pathname.startsWith("/settings"),
+    label: "shell.settings",
+    tour: "settings",
+    current: (pathname) => pathname.startsWith("/settings"),
   },
   {
     href: "/help",
-    label: "Help",
-    current: (pathname: string) => pathname === "/help",
+    label: "shell.help",
+    tour: "help",
+    current: (pathname) => pathname === "/help",
   },
-] as const;
+  {
+    href: "/docs",
+    label: "shell.docs",
+    tour: "docs",
+    current: (pathname) => pathname.startsWith("/docs"),
+  },
+  {
+    href: "/admin",
+    label: "shell.admin",
+    tour: "admin",
+    admin: true,
+    current: (pathname) => pathname.startsWith("/admin"),
+  },
+];
 
-const AUTH_ROUTES = new Set(["/login", "/register"]);
+const AUTH_ROUTES = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -76,7 +103,7 @@ function ShellBody({ children }: { children: ReactNode }) {
     }
     return (
       <PublicFrame>
-        <p className="text-sm text-muted-foreground">Checking your session…</p>
+        <SessionLine k="shell.checking" />
       </PublicFrame>
     );
   }
@@ -100,9 +127,7 @@ function Replace({ href }: { href: string }) {
 
   return (
     <PublicFrame narrow={href === "/login"}>
-      <p className="text-sm text-muted-foreground">
-        {href === "/login" ? "Opening log in…" : "Opening the dashboard…"}
-      </p>
+      <SessionLine k={href === "/login" ? "shell.openingLogin" : "shell.openingDashboard"} />
     </PublicFrame>
   );
 }
@@ -130,9 +155,14 @@ function PublicFrame({
             >
               Analysis Room
             </Link>
-            <p className="mt-1 text-xs text-muted-foreground">Simulation only.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              <SimulationLine />
+            </p>
           </div>
-          <ColorModeToggle />
+          <div className="flex items-end gap-2">
+            <LanguageSelect id="public-language" compact />
+            <ColorModeToggle />
+          </div>
         </header>
         {children}
       </div>
@@ -154,7 +184,9 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
           >
             Analysis Room
           </Link>
-          <p className="mt-1 text-xs text-muted-foreground">Simulation only.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            <SimulationLine />
+          </p>
         </div>
         <div className="flex-1 overflow-y-auto px-3">
           <AppNav pathname={pathname} />
@@ -168,7 +200,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               render={
-                <Button variant="outline" size="icon" aria-label="Open menu" />
+                <MenuButton />
               }
             >
               <MenuIcon />
@@ -179,7 +211,9 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
             >
               <SheetHeader className="border-b border-sidebar-border pr-10">
                 <SheetTitle>Analysis Room</SheetTitle>
-                <SheetDescription>Simulation only.</SheetDescription>
+                <SheetDescription>
+                  <SimulationLine />
+                </SheetDescription>
               </SheetHeader>
               <div className="flex-1 overflow-y-auto px-3 py-3">
                 <AppNav pathname={pathname} onNavigate={() => setMenuOpen(false)} />
@@ -215,7 +249,7 @@ function AccountControls() {
   return (
     <div className="flex flex-col gap-3">
       <p className="truncate text-xs text-muted-foreground" title={user.email}>
-        {user.email}
+        {user.username || user.email}
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -229,12 +263,32 @@ function AccountControls() {
             });
           }}
         >
-          Log out
+          <LogoutLabel />
         </Button>
         <ColorModeToggle />
       </div>
     </div>
   );
+}
+
+function SimulationLine() {
+  const { t } = useI18n();
+  return t("shell.simulation");
+}
+
+function SessionLine({ k }: { k: MessageKey }) {
+  const { t } = useI18n();
+  return <p className="text-sm text-muted-foreground">{t(k)}</p>;
+}
+
+function MenuButton() {
+  const { t } = useI18n();
+  return <Button variant="outline" size="icon" aria-label={t("shell.menu")} />;
+}
+
+function LogoutLabel() {
+  const { t } = useI18n();
+  return t("shell.logout");
 }
 
 function AppNav({
@@ -244,17 +298,21 @@ function AppNav({
   pathname: string;
   onNavigate?: () => void;
 }) {
+  const { user } = useAuth();
+  const { t } = useI18n();
   const reduceMotion = useReducedMotion();
+  const items = NAV.filter((item) => !item.admin || user?.is_superuser);
 
   return (
-    <nav aria-label="App">
+    <nav aria-label={t("shell.nav")}>
       <ul className="flex flex-col gap-1">
-        {NAV.map((item) => {
+        {items.map((item) => {
           const active = item.current(pathname);
           return (
             <li key={item.href} className="relative">
               <Link
                 href={item.href}
+                data-tour={item.tour}
                 aria-current={active ? "page" : undefined}
                 onClick={onNavigate}
                 className={cn(
@@ -264,7 +322,7 @@ function AppNav({
                     : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 )}
               >
-                {item.label}
+                {t(item.label)}
               </Link>
               {active ? (
                 <motion.span

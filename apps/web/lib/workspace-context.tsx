@@ -17,6 +17,7 @@ import type {
   Analysis,
   Asset,
   BacktestRun,
+  BoardRow,
   MarketQuote,
   PaperTrade,
   SelectedContext,
@@ -48,6 +49,9 @@ type WorkspaceValue = {
   backtestError: string;
   backtestPending: boolean;
   backtestLoading: boolean;
+  boardRows: BoardRow[];
+  boardError: string;
+  boardPending: boolean;
   latestPaperTrade: PaperTrade | null;
   addAsset: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   selectAsset: (id: number) => Promise<void>;
@@ -104,6 +108,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [latestPaperTrade, setLatestPaperTrade] = useState<PaperTrade | null>(
     null,
   );
+  const [boardRows, setBoardRows] = useState<BoardRow[]>([]);
+  const [boardError, setBoardError] = useState("");
+  const [boardPending, setBoardPending] = useState(false);
 
   const refreshMarket = useCallback(async (selectedAsset: Asset | undefined) => {
     if (!selectedAsset) {
@@ -245,6 +252,32 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchApi]);
 
+  const refreshBoard = useCallback(async (list: Asset[]) => {
+    if (list.length === 0) {
+      setBoardRows([]);
+      setBoardError("");
+      setBoardPending(false);
+      return;
+    }
+    setBoardPending(true);
+    try {
+      const response = await fetchApi("/api/market/board");
+      if (!response.ok) {
+        setBoardRows([]);
+        setBoardError(await errorDetail(response, "Could not load the board."));
+        return;
+      }
+      const body = (await response.json()) as { rows: BoardRow[] };
+      setBoardRows(body.rows);
+      setBoardError("");
+    } catch {
+      setBoardRows([]);
+      setBoardError("The board is unavailable.");
+    } finally {
+      setBoardPending(false);
+    }
+  }, [fetchApi]);
+
   const applyList = useCallback(
     async (response: Response) => {
       if (!response.ok) {
@@ -261,11 +294,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         refreshAnalysis(selectedAsset),
         refreshJournal(),
         refreshBacktest(selectedAsset),
+        refreshBoard(body.assets),
       ]);
     },
     [
       refreshAnalysis,
       refreshBacktest,
+      refreshBoard,
       refreshContext,
       refreshJournal,
       refreshMarket,
@@ -434,6 +469,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       backtestError,
       backtestPending,
       backtestLoading,
+      boardRows,
+      boardError,
+      boardPending,
       latestPaperTrade,
       addAsset,
       selectAsset,
@@ -468,6 +506,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       backtestError,
       backtestPending,
       backtestLoading,
+      boardRows,
+      boardError,
+      boardPending,
       latestPaperTrade,
       addAsset,
       selectAsset,

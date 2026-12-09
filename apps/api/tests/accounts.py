@@ -13,6 +13,9 @@ TEST_PASSWORD = "correct-horse"
 
 _TABLES = (
     "user_session",
+    "password_reset",
+    "login_challenge",
+    "totp_recovery_code",
     "backtest_run",
     "paper_trade",
     "analysis_run",
@@ -25,6 +28,27 @@ _TABLES = (
 def wipe(conn) -> None:
     for table in _TABLES:
         conn.execute(f"DELETE FROM {table}")
+    conn.execute(
+        """
+        UPDATE app_config SET
+            llm_base_url = NULL,
+            llm_model = NULL,
+            llm_api_key = NULL,
+            byok_enabled = true,
+            price_enabled = true,
+            news_enabled = true,
+            sentiment_enabled = true,
+            onchain_enabled = true,
+            price_base_url = NULL,
+            news_base_url = NULL,
+            sentiment_base_url = NULL,
+            onchain_base_url = NULL
+        WHERE id = 1
+        """
+    )
+    from api.security import reset_rate_limit
+
+    reset_rate_limit()
 
 
 def sign_in(
@@ -42,6 +66,7 @@ def sign_in(
 
 def prepare_signed_in(client: TestClient) -> int:
     os.environ["SESSION_COOKIE_SECURE"] = "false"
+    os.environ.pop("SUPERUSER_EMAIL", None)
     with connect() as conn:
         wipe(conn)
         conn.commit()

@@ -1,4 +1,10 @@
-const OPEN_WITHOUT_SESSION = new Set(["/", "/login", "/register"]);
+const OPEN_WITHOUT_SESSION = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+]);
 
 function normalizePath(pathname: string): string {
   if (pathname.length > 1 && pathname.endsWith("/")) {

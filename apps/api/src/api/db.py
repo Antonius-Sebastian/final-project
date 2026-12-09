@@ -49,6 +49,74 @@ def ensure_schema(conn: psycopg.Connection) -> None:
         )
         """
     )
+    for column, ddl in (
+        ("username", "text"),
+        ("language", "text NOT NULL DEFAULT 'en'"),
+        ("is_superuser", "boolean NOT NULL DEFAULT false"),
+        ("totp_secret", "text"),
+        ("totp_pending_secret", "text"),
+        ("totp_enabled", "boolean NOT NULL DEFAULT false"),
+        ("llm_api_key", "text"),
+    ):
+        conn.execute(f"ALTER TABLE app_user ADD COLUMN IF NOT EXISTS {column} {ddl}")
+    conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS app_user_username_lower
+        ON app_user (lower(username))
+        WHERE username IS NOT NULL
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS password_reset (
+            id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            user_id integer NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+            token_hash text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            used_at timestamptz
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS login_challenge (
+            token_hash text PRIMARY KEY,
+            user_id integer NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+            expires_at timestamptz NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS totp_recovery_code (
+            id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            user_id integer NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+            code_hash text NOT NULL,
+            used_at timestamptz
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS app_config (
+            id integer PRIMARY KEY CHECK (id = 1),
+            llm_base_url text,
+            llm_model text,
+            llm_api_key text,
+            byok_enabled boolean NOT NULL DEFAULT true,
+            price_enabled boolean NOT NULL DEFAULT true,
+            news_enabled boolean NOT NULL DEFAULT true,
+            sentiment_enabled boolean NOT NULL DEFAULT true,
+            onchain_enabled boolean NOT NULL DEFAULT true,
+            price_base_url text,
+            news_base_url text,
+            sentiment_base_url text,
+            onchain_base_url text
+        )
+        """
+    )
+    conn.execute("INSERT INTO app_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+    _promote_superuser(conn)
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS asset (
@@ -215,3 +283,13 @@ def _retarget_user_foreign_keys(conn: psycopg.Connection) -> None:
             )
         )
     conn.execute("DROP TABLE IF EXISTS local_user")
+
+
+def _promote_superuser(conn: psycopg.Connection) -> None:
+    email = os.environ.get("SUPERUSER_EMAIL", "").strip().lower()
+    if not email:
+        return
+    conn.execute(
+        "UPDATE app_user SET is_superuser = true WHERE lower(email) = %s",
+        (email,),
+    )

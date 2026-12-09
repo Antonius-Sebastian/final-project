@@ -3,8 +3,11 @@
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
+import { TourProvider } from "@/components/help-tour";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { I18nProvider } from "@/lib/i18n";
+import type { Language } from "@/lib/messages";
 import { WorkspaceProvider } from "@/lib/workspace-context";
 
 function SessionWorkspace({ children }: { children: ReactNode }) {
@@ -16,13 +19,23 @@ function SessionWorkspace({ children }: { children: ReactNode }) {
   );
 }
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({
+  initialLanguage,
+  children,
+}: {
+  initialLanguage: Language;
+  children: ReactNode;
+}) {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <SessionWorkspace>
-          <AppShell>{children}</AppShell>
-        </SessionWorkspace>
+        <I18nProvider initialLanguage={initialLanguage}>
+          <SessionWorkspace>
+            <TourProvider>
+              <AppShell>{children}</AppShell>
+            </TourProvider>
+          </SessionWorkspace>
+        </I18nProvider>
       </AuthProvider>
     </ThemeProvider>
   );

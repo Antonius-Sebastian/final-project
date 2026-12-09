@@ -11,6 +11,27 @@ export type MarketQuote = {
   as_of: string;
 };
 
+export type BoardHeadline = {
+  title: string;
+  url: string;
+  source: string | null;
+  published_at: string | null;
+};
+
+export type BoardRow = {
+  symbol: string;
+  price_usd: number | null;
+  change_24h_percent: number | null;
+  as_of: string | null;
+  price_error: string | null;
+  votes_up_percent: number | null;
+  votes_down_percent: number | null;
+  sentiment_as_of: string | null;
+  sentiment_error: string | null;
+  headlines: BoardHeadline[];
+  headlines_error: string | null;
+};
+
 export type NewsItem = {
   title: string;
   url: string;

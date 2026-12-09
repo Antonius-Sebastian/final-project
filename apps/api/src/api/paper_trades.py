@@ -17,6 +17,7 @@ from api.connectors.price import (
 )
 from api.db import connect
 from api.debate import DISCLAIMER, Recommendation
+from api.gates import live_price
 
 router = APIRouter(tags=["paper-trades"])
 
@@ -203,7 +204,7 @@ def run_selected_paper_trade(user_id: UserId) -> PaperTradeOut:
         )
 
     try:
-        quote = _price_connector.fetch_quote(selected)
+        quote = live_price(_price_connector).fetch_quote(selected)
     except PriceLookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
 
