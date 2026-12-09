@@ -61,7 +61,9 @@ export function HelpSection() {
       title="Help"
       description="Paper trading only. This is decision support and education, not financial advice."
       action={
-        <Button render={<Link href="/watchlist" />}>Start at watchlist</Button>
+        <Button nativeButton={false} render={<Link href="/watchlist" />}>
+          Start at watchlist
+        </Button>
       }
     >
       <div className="flex flex-col gap-4">
