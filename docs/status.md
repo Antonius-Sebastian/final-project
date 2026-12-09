@@ -12,8 +12,8 @@ New features are welcome when they fit this project: multi-agent paper-trading d
 - [x] Paper trade (simulated account, no live order).
 - [x] Journal of past analyses, recommendations, and paper trades.
 - [x] Backtest compared with buy-and-hold on the same asset and window.
-- [x] UX flow redesign. Split is the app: `/` is the asset list plus preview, `/assets/[symbol]` holds the brief, debate, paper trade, journal entries for that asset, and backtest. Header links are Dashboard, Journal, Paper account, and Help. Table and Cards prototypes are removed. `/brief`, `/analysis`, `/paper`, and `/backtest` redirect to the selected asset, or to `/` when none is selected.
-- [x] Graphite Night as the default theme.
+- [x] UX flow redesign. Split is the app: `/` is the asset list plus preview, `/assets/[symbol]` holds the brief, debate, paper trade, journal entries for that asset, and backtest. Header links are Dashboard, Journal, Paper account, and Help, with a dark/light control at the far right. Table and Cards prototypes are removed. `/brief`, `/analysis`, `/paper`, and `/backtest` redirect to the selected asset, or to `/` when none is selected.
+- [x] Graphite Night as the default theme. A header sun/moon button switches to Graphite Day. The choice is stored in this browser.
 - [x] shadcn/ui and Motion.
 - [x] Help page at `/help`: what the app is, each page, and the suggested flow. Linked from the header. No interactive tour.
 - [x] GitHub Actions CI on push to `main` and on pull requests. Web installs with pnpm from the lockfile, then runs lint, typecheck, and build. API installs with uv from the lockfile, then runs ruff lint, format check, and package build. No API keys.
@@ -34,7 +34,7 @@ Not production yet.
   - The 7-day line stays a labeled sample. CoinGecko daily closes are fetched only when a backtest is run, and that call stores a run for the selected asset. There is no read-only history endpoint for the board.
 - [ ] Docs still describe the old journey
   - `docs/product.md` still lists Watchlist, Analysis Room, Decision, then Journal and Backtest.
-  - `DESIGN.md` still describes the numbered journey rail.
+  - `DESIGN.md` still describes that older screen list in the information-architecture section.
 - [ ] Help
   - Docs page is done (`/help`).
   - Interactive tour is still open.

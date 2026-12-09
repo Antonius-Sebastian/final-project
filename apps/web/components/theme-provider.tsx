@@ -4,69 +4,71 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
-import {
-  DEFAULT_THEME_ID,
-  THEME_STORAGE_KEY,
-  THEMES,
-  isThemeId,
-  type ThemeDefinition,
-  type ThemeId,
-} from "@/lib/themes";
+export type ColorMode = "dark" | "light";
+
+export const THEME_STORAGE_KEY = "analysis-room-theme";
+
+const THEME_EVENT = "analysis-room-theme-change";
 
 type ThemeContextValue = {
-  themeId: ThemeId;
-  theme: ThemeDefinition;
-  setThemeId: (id: ThemeId) => void;
-  themes: ThemeDefinition[];
+  mode: ColorMode;
+  setMode: (mode: ColorMode) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function applyTheme(id: ThemeId) {
-  const theme = THEMES.find((item) => item.id === id) ?? THEMES[0];
-  const root = document.documentElement;
-  root.dataset.theme = theme.id;
-  root.classList.toggle("dark", theme.appearance === "dark");
-  root.style.colorScheme = theme.appearance;
+function isLightStorage(value: string | null): boolean {
+  return value === "light" || value === "graphite-day";
 }
 
-function readStoredTheme(): ThemeId {
+export function applyColorMode(mode: ColorMode) {
+  const root = document.documentElement;
+  const light = mode === "light";
+  root.dataset.theme = light ? "graphite-day" : "graphite-night";
+  root.classList.toggle("dark", !light);
+  root.style.colorScheme = light ? "light" : "dark";
+}
+
+function readStoredMode(): ColorMode {
   if (typeof window === "undefined") {
-    return DEFAULT_THEME_ID;
+    return "dark";
   }
-  const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return isThemeId(stored) ? stored : DEFAULT_THEME_ID;
+  return isLightStorage(window.localStorage.getItem(THEME_STORAGE_KEY))
+    ? "light"
+    : "dark";
+}
+
+function subscribe(onStoreChange: () => void) {
+  window.addEventListener(THEME_EVENT, onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  return () => {
+    window.removeEventListener(THEME_EVENT, onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+  };
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [themeId, setThemeIdState] = useState<ThemeId>(readStoredTheme);
+  const mode = useSyncExternalStore(subscribe, readStoredMode, () => "dark" as const);
 
-  const setThemeId = useCallback((id: ThemeId) => {
-    setThemeIdState(id);
-    applyTheme(id);
-    window.localStorage.setItem(THEME_STORAGE_KEY, id);
+  useLayoutEffect(() => {
+    applyColorMode(readStoredMode());
+  }, [mode]);
+
+  const setMode = useCallback((next: ColorMode) => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    applyColorMode(next);
+    window.dispatchEvent(new Event(THEME_EVENT));
   }, []);
 
-  const theme = THEMES.find((item) => item.id === themeId) ?? THEMES[0];
+  const value = useMemo(() => ({ mode, setMode }), [mode, setMode]);
 
-  const value = useMemo(
-    () => ({
-      themeId,
-      theme,
-      setThemeId,
-      themes: THEMES,
-    }),
-    [setThemeId, theme, themeId],
-  );
-
-  return (
-    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
-import { ThemePicker } from "@/components/theme-picker";
+import { ColorModeToggle } from "@/components/color-mode-toggle";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
@@ -65,11 +65,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               financial advice.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
             <Suspense fallback={<AppNav pathname="" />}>
               <AppNavPath />
             </Suspense>
-            <ThemePicker />
+            <ColorModeToggle />
           </div>
         </header>
         <Separator />
