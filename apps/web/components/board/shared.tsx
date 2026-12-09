@@ -18,7 +18,6 @@ import {
 } from "@/lib/format";
 import {
   type AssetSnapshot,
-  type BoardStatus,
   type MetricView,
   type RecommendationView,
 } from "@/lib/board";
@@ -64,19 +63,6 @@ export function SourceBadge({ sample }: { sample: boolean }) {
       {sample ? t("common.sample") : t("common.live")}
     </Badge>
   );
-}
-
-export function BoardNote({ status }: { status: BoardStatus }) {
-  const { t } = useI18n();
-  const key =
-    status === "watchlist"
-      ? "dash.noteWatch"
-      : status === "unavailable"
-        ? "dash.noteDown"
-        : status === "empty"
-          ? "dash.noteEmpty"
-          : "dash.notePending";
-  return <p className="max-w-3xl text-sm text-muted-foreground">{t(key)}</p>;
 }
 
 export function changeClass(value: number | null | undefined): string {

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { TourProvider } from "@/components/help-tour";
+import { SidebarProvider } from "@/components/sidebar-context";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { I18nProvider } from "@/lib/i18n";
@@ -31,9 +32,11 @@ export function Providers({
       <AuthProvider>
         <I18nProvider initialLanguage={initialLanguage}>
           <SessionWorkspace>
-            <TourProvider>
-              <AppShell>{children}</AppShell>
-            </TourProvider>
+            <SidebarProvider>
+              <TourProvider>
+                <AppShell>{children}</AppShell>
+              </TourProvider>
+            </SidebarProvider>
           </SessionWorkspace>
         </I18nProvider>
       </AuthProvider>

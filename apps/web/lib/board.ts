@@ -1075,7 +1075,10 @@ export function buildAccount(
       sample: true,
       cashUsd: 10000,
       cashLoading: false,
-      error: status === "unavailable" ? slice.watchlistError || null : null,
+      error:
+        status === "unavailable"
+          ? slice.watchlistError || slice.journalError || null
+          : slice.journalError || null,
       entries: rows.flatMap((row) => row.journal),
       fills: rows.flatMap((row) => row.fills),
       positions: rows

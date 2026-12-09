@@ -15,6 +15,7 @@ import { useWorkspace } from "@/lib/workspace-context";
 export function useBoard(): {
   status: BoardStatus;
   error: string;
+  boardError: string;
   rows: AssetSnapshot[];
   account: AccountView;
   selectedSymbol: string | null;
@@ -64,6 +65,7 @@ export function useBoard(): {
   return {
     status,
     error: workspace.error,
+    boardError: workspace.boardError,
     rows,
     account,
     selectedSymbol: slice.selectedSymbol?.toUpperCase() ?? null,

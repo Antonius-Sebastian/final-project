@@ -11,8 +11,10 @@ import {
   type ReactNode,
 } from "react";
 
+import { useSidebar } from "@/components/sidebar-context";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/messages";
 
 const STEPS: { target: string; title: MessageKey; body: MessageKey }[] = [
@@ -27,16 +29,18 @@ const STEPS: { target: string; title: MessageKey; body: MessageKey }[] = [
 const TourContext = createContext<{ start: () => void } | null>(null);
 
 export function TourProvider({ children }: { children: ReactNode }) {
+  const { reveal } = useSidebar();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const value = useMemo(
     () => ({
       start: () => {
+        reveal();
         setIndex(0);
         setOpen(true);
       },
     }),
-    [],
+    [reveal],
   );
   return (
     <TourContext.Provider value={value}>
@@ -71,6 +75,7 @@ export function HelpTour({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const { desktopOpen } = useSidebar();
   const reduceMotion = useReducedMotion();
   const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(
     null,
@@ -136,7 +141,10 @@ export function HelpTour({
         initial={reduceMotion ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-        className="absolute right-4 bottom-4 left-4 flex max-w-md flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-lg md:right-auto md:bottom-auto md:left-64 md:w-96"
+        className={cn(
+          "absolute right-4 bottom-4 left-4 flex max-w-md flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-lg md:right-auto md:bottom-auto md:w-96",
+          desktopOpen ? "md:left-64" : "md:left-4",
+        )}
         style={
           box && window.innerWidth >= 768
             ? { top: Math.min(box.top, window.innerHeight - 220) }

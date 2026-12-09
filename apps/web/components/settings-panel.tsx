@@ -9,17 +9,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { readApiError } from "@/lib/api-error";
 import { useAuth, type SessionUser } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n";
-
-async function readDetail(response: Response, fallback: string): Promise<string> {
-  try {
-    const body = (await response.json()) as { detail?: string };
-    return body.detail || fallback;
-  } catch {
-    return fallback;
-  }
-}
 
 export function SettingsScreen() {
   const { user, changePassword, replaceUser } = useAuth();
@@ -83,14 +75,14 @@ function UsernameForm({
         body: JSON.stringify({ username }),
       });
       if (!response.ok) {
-        setError(await readDetail(response, t("settings.username")));
+        setError(await readApiError(response, t("errors.profile")));
         setPending(false);
         return;
       }
       onUser((await response.json()) as SessionUser);
       setSaved(true);
     } catch {
-      setError(t("settings.username"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }
@@ -239,7 +231,7 @@ function ByokForm({
         body: JSON.stringify({ api_key: apiKey }),
       });
       if (!response.ok) {
-        setError(await readDetail(response, t("settings.byok")));
+        setError(await readApiError(response, t("errors.byok")));
         setPending(false);
         return;
       }
@@ -247,7 +239,7 @@ function ByokForm({
       setApiKey("");
       setNotice(t("settings.byokSaved"));
     } catch {
-      setError(t("settings.byok"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }
@@ -259,7 +251,7 @@ function ByokForm({
     try {
       const response = await fetch("/api/auth/byok", { method: "DELETE" });
       if (!response.ok) {
-        setError(await readDetail(response, t("settings.byok")));
+        setError(await readApiError(response, t("errors.byok")));
         setPending(false);
         return;
       }
@@ -268,7 +260,7 @@ function ByokForm({
       }
       setNotice(t("settings.byokCleared"));
     } catch {
-      setError(t("settings.byok"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }
@@ -347,7 +339,7 @@ function TotpForm({
     try {
       const response = await fetch("/api/auth/totp/setup", { method: "POST" });
       if (!response.ok) {
-        setError(await readDetail(response, t("settings.totp")));
+        setError(await readApiError(response, t("errors.totp")));
         setPending(false);
         return;
       }
@@ -355,7 +347,7 @@ function TotpForm({
       setSecret(body.secret);
       setOtpauth(body.otpauth_url);
     } catch {
-      setError(t("settings.totp"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }
@@ -371,7 +363,7 @@ function TotpForm({
         body: JSON.stringify({ code }),
       });
       if (!response.ok) {
-        setError(await readDetail(response, t("settings.totp")));
+        setError(await readApiError(response, t("errors.totp")));
         setPending(false);
         return;
       }
@@ -385,7 +377,7 @@ function TotpForm({
         onUser({ ...user, totp_enabled: true });
       }
     } catch {
-      setError(t("settings.totp"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }
@@ -402,7 +394,7 @@ function TotpForm({
         body: JSON.stringify({ password, code }),
       });
       if (!response.ok) {
-        setError(await readDetail(response, t("settings.totp")));
+        setError(await readApiError(response, t("errors.totp")));
         setPending(false);
         return;
       }
@@ -414,7 +406,7 @@ function TotpForm({
         onUser({ ...user, totp_enabled: false });
       }
     } catch {
-      setError(t("settings.totp"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }

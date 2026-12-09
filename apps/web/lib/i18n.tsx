@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { readApiError } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
 import {
   isLanguage,
@@ -20,6 +21,7 @@ import {
 
 type I18nValue = {
   language: Language;
+  languageError: string;
   t: (key: MessageKey) => string;
   setLanguage: (next: Language) => Promise<void>;
 };
@@ -49,6 +51,7 @@ export function I18nProvider({
     userId: number | null;
     language: Language;
   } | null>(null);
+  const [languageError, setLanguageError] = useState("");
   const language =
     picked && picked.userId === userId
       ? picked.language
@@ -62,20 +65,25 @@ export function I18nProvider({
     async (next: Language) => {
       setPicked({ userId, language: next });
       writeDocument(next);
+      setLanguageError("");
       if (!user) {
         return;
       }
+      const fallback =
+        messages[next]["errors.language"] ?? messages.en["errors.language"];
       try {
         const response = await fetch("/api/auth/profile", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ language: next }),
         });
-        if (response.ok) {
-          replaceUser((await response.json()) as typeof user);
+        if (!response.ok) {
+          setLanguageError(await readApiError(response, fallback));
+          return;
         }
+        replaceUser((await response.json()) as typeof user);
       } catch {
-        // The choice stays in this browser even if the account store is down.
+        setLanguageError(fallback);
       }
     },
     [replaceUser, user, userId],
@@ -84,10 +92,11 @@ export function I18nProvider({
   const value = useMemo<I18nValue>(
     () => ({
       language,
+      languageError,
       t: (key) => messages[language][key] ?? messages.en[key] ?? key,
       setLanguage,
     }),
-    [language, setLanguage],
+    [language, languageError, setLanguage],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

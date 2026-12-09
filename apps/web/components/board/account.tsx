@@ -14,13 +14,6 @@ import { useI18n } from "@/lib/i18n";
 import { fill } from "@/lib/messages";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -41,7 +34,7 @@ export function JournalScreen() {
           </h1>
           <SourceBadge sample={account.sample} />
         </div>
-        <p className="max-w-2xl text-base text-muted-foreground">{t("journal.description")}</p>
+        <p className="max-w-[68ch] text-base text-muted-foreground">{t("journal.description")}</p>
       </header>
       {account.error ? (
         <Alert variant="destructive">
@@ -56,47 +49,55 @@ export function JournalScreen() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {account.entries.map((entry) => (
-            <li key={entry.id}>
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle>
-                      {entry.symbol} · {actionLabel(entry.action, t)}
-                    </CardTitle>
-                    <Link
-                      href={`/assets/${entry.symbol.toLowerCase()}`}
-                      className="text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
-                    >
-                      {fill(t("journal.open"), { symbol: entry.symbol })}
-                    </Link>
-                  </div>
-                  <CardDescription>{entry.when}</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  <p className="text-sm leading-relaxed">{entry.rationale}</p>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {entry.bullishPoints.length ? (
-                      <ul className="list-disc pl-4 text-sm text-bullish">
-                        {entry.bullishPoints.map((point) => (
-                          <li key={point}>{point}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {entry.bearishPoints.length ? (
-                      <ul className="list-disc pl-4 text-sm text-bearish">
-                        {entry.bearishPoints.map((point) => (
-                          <li key={point}>{point}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    {t("journal.when")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    {t("journal.asset")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    {t("journal.action")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    {t("journal.rationale")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                    {t("journal.openColumn")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {account.entries.map((entry) => (
+                  <tr key={entry.id} className="border-b border-border last:border-b-0">
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                      {entry.when}
+                    </td>
+                    <th scope="row" className="px-4 py-3 font-medium">
+                      {entry.symbol}
+                    </th>
+                    <td className="px-4 py-3">{actionLabel(entry.action, t)}</td>
+                    <td className="max-w-md px-4 py-3">
+                      <p className="line-clamp-3 leading-relaxed">{entry.rationale}</p>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/assets/${entry.symbol.toLowerCase()}`}
+                        className="font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+                      >
+                        {fill(t("journal.open"), { symbol: entry.symbol })}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </Enter>
   );
@@ -115,92 +116,131 @@ export function AccountScreen() {
           </h1>
           <SourceBadge sample={account.sample} />
         </div>
-        <p className="max-w-2xl text-base text-muted-foreground">{t("account.description")}</p>
+        <p className="max-w-[68ch] text-base text-muted-foreground">{t("account.description")}</p>
       </header>
       {account.error ? (
         <Alert variant="destructive">
           <AlertDescription>{account.error}</AlertDescription>
         </Alert>
       ) : null}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("account.cash")}</CardTitle>
-          <CardDescription>
-            {account.sample ? t("account.cashSample") : t("account.cashLive")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border px-4 py-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-heading text-base font-semibold">{t("account.cash")}</h2>
+            <p className="text-xs text-muted-foreground">
+              {account.sample ? t("account.cashSample") : t("account.cashLive")}
+            </p>
+          </div>
           {account.cashLoading || account.cashUsd === null ? (
             <p className="text-sm text-muted-foreground">{t("account.loading")}</p>
           ) : (
-            <p className="font-heading text-4xl font-semibold tracking-tight">
+            <p className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
               {formatUsd(account.cashUsd)}
             </p>
           )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("account.positions")}</CardTitle>
-          <CardDescription>{t("account.positionsHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+        </div>
+
+        <div className="border-b border-border">
+          <h2 className="px-4 pt-4 font-heading text-base font-semibold">{t("account.positions")}</h2>
           {account.positions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("account.none")}</p>
+            <p className="px-4 py-4 text-sm text-muted-foreground">{t("account.none")}</p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {account.positions.map((position) => (
-                <li
-                  key={position.symbol}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 transition-colors duration-150 hover:border-primary/45 hover:bg-accent"
-                >
-                  <Link
-                    href={`/assets/${position.symbol.toLowerCase()}`}
-                    className="font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
-                  >
-                    {position.symbol}
-                  </Link>
-                  <span className="text-sm">
-                    {positionLabel(position.quantity, position.symbol)}
-                    {position.priceUsd
-                      ? ` · ${formatUsd(position.quantity * position.priceUsd)}`
-                      : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("journal.asset")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("account.quantity")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("account.value")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {account.positions.map((position) => (
+                    <tr key={position.symbol} className="border-t border-border">
+                      <th scope="row" className="px-4 py-3 font-medium">
+                        <Link
+                          href={`/assets/${position.symbol.toLowerCase()}`}
+                          className="text-primary no-underline transition-colors duration-150 hover:text-foreground"
+                        >
+                          {position.symbol}
+                        </Link>
+                      </th>
+                      <td className="px-4 py-3 tabular-nums">
+                        {positionLabel(position.quantity, position.symbol)}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {position.priceUsd
+                          ? formatUsd(position.quantity * position.priceUsd)
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("account.trades")}</CardTitle>
-          <CardDescription>{t("account.tradesHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+        </div>
+
+        <div>
+          <h2 className="px-4 pt-4 font-heading text-base font-semibold">{t("account.trades")}</h2>
           {account.fills.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("account.noTrades")}</p>
+            <p className="px-4 py-4 text-sm text-muted-foreground">{t("account.noTrades")}</p>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {account.fills.map((fill) => (
-                <li
-                  key={fill.id}
-                  className="flex flex-col gap-1 rounded-lg border border-border px-3 py-2"
-                >
-                  <strong>
-                    {fill.symbol} · {actionLabel(fill.action, t)}
-                  </strong>
-                  <span className="text-sm">
-                    {formatQuantity(fill.quantity)} @ {formatUsd(fill.priceUsd)} (
-                    {formatUsd(fill.notionalUsd)}) · {fill.status}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{fill.when}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[48rem] text-left text-sm">
+                <thead className="text-xs text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("journal.when")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("journal.asset")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("journal.action")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("account.quantity")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("account.price")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("account.notional")}
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("account.status")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {account.fills.map((fill) => (
+                    <tr key={fill.id} className="border-t border-border">
+                      <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                        {fill.when}
+                      </td>
+                      <th scope="row" className="px-4 py-3 font-medium">
+                        {fill.symbol}
+                      </th>
+                      <td className="px-4 py-3">{actionLabel(fill.action, t)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatQuantity(fill.quantity)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatUsd(fill.priceUsd)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatUsd(fill.notionalUsd)}</td>
+                      <td className="px-4 py-3">{fill.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </Enter>
   );
 }

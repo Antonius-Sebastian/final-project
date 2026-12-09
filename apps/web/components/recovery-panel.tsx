@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { readApiError } from "@/lib/api-error";
 import { useI18n } from "@/lib/i18n";
 
 export function ForgotPasswordForm() {
@@ -36,19 +37,19 @@ export function ForgotPasswordForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      const body = (await response.json()) as { detail?: string; reset_code?: string | null };
       if (!response.ok) {
-        setError(body.detail || t("auth.pending"));
+        setError(await readApiError(response, t("errors.request")));
         setPending(false);
         return;
       }
+      const body = (await response.json()) as { reset_code?: string | null };
       if (body.reset_code) {
         setCode(body.reset_code);
       } else {
         setMissing(true);
       }
     } catch {
-      setError(t("auth.pending"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }
@@ -140,22 +141,13 @@ export function ResetPasswordForm({
         }),
       });
       if (!response.ok) {
-        let detail = t("reset.pending");
-        try {
-          const body = (await response.json()) as { detail?: string };
-          if (body.detail) {
-            detail = body.detail;
-          }
-        } catch {
-          detail = t("reset.pending");
-        }
-        setError(detail);
+        setError(await readApiError(response, t("errors.request")));
         setPending(false);
         return;
       }
       setDone(true);
     } catch {
-      setError(t("reset.pending"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }

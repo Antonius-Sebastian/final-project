@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { readApiError } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n";
 
@@ -54,11 +55,16 @@ export function AdminScreen() {
     }
     let cancelled = false;
     async function load() {
-      const response = await fetch("/api/admin/config");
-      if (!response.ok || cancelled) {
-        return;
-      }
-      const body = (await response.json()) as Config;
+      try {
+        const response = await fetch("/api/admin/config");
+        if (cancelled) {
+          return;
+        }
+        if (!response.ok) {
+          setError(await readApiError(response, t("errors.adminLoad")));
+          return;
+        }
+        const body = (await response.json()) as Config;
       if (cancelled) {
         return;
       }
@@ -73,13 +79,18 @@ export function AdminScreen() {
       setPriceUrl(body.price_base_url ?? "");
       setNewsUrl(body.news_base_url ?? "");
       setSentimentUrl(body.sentiment_base_url ?? "");
-      setOnchainUrl(body.onchain_base_url ?? "");
+        setOnchainUrl(body.onchain_base_url ?? "");
+      } catch {
+        if (!cancelled) {
+          setError(t("errors.unreachable"));
+        }
+      }
     }
     void load();
     return () => {
       cancelled = true;
     };
-  }, [user?.is_superuser]);
+  }, [t, user?.is_superuser]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,16 +121,7 @@ export function AdminScreen() {
         body: JSON.stringify(payload),
       });
       if (!response.ok) {
-        let detail = t("admin.title");
-        try {
-          const body = (await response.json()) as { detail?: string };
-          if (body.detail) {
-            detail = body.detail;
-          }
-        } catch {
-          detail = t("admin.title");
-        }
-        setError(detail);
+        setError(await readApiError(response, t("errors.adminSave")));
         setPending(false);
         return;
       }
@@ -129,7 +131,7 @@ export function AdminScreen() {
       setClearKey(false);
       setSaved(true);
     } catch {
-      setError(t("admin.title"));
+      setError(t("errors.unreachable"));
     }
     setPending(false);
   }

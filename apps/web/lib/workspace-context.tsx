@@ -11,7 +11,9 @@ import {
   type ReactNode,
 } from "react";
 
+import { readApiError } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n } from "@/lib/i18n";
 
 import type {
   Analysis,
@@ -64,17 +66,9 @@ type WorkspaceValue = {
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
 
-async function errorDetail(response: Response, fallback: string): Promise<string> {
-  try {
-    const body = (await response.json()) as { detail?: string };
-    return body.detail ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { user, ready, noteSignedOut } = useAuth();
+  const { t } = useI18n();
   const fetchApi = useCallback(async (input: string, init?: RequestInit) => {
     const response = await fetch(input, init);
     if (response.status === 401) {
@@ -124,7 +118,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const response = await fetchApi("/api/market/selected");
       if (!response.ok) {
         setMarket(null);
-        setMarketError(await errorDetail(response, "Could not load the price."));
+        setMarketError(await readApiError(response, t("errors.price")));
         return;
       }
       const body = (await response.json()) as MarketQuote;
@@ -132,11 +126,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setMarketError("");
     } catch {
       setMarket(null);
-      setMarketError("Price is unavailable.");
+      setMarketError(t("errors.unreachable"));
     } finally {
       setMarketPending(false);
     }
-  }, [fetchApi]);
+  }, [fetchApi, t]);
 
   const refreshContext = useCallback(async (selectedAsset: Asset | undefined) => {
     if (!selectedAsset) {
@@ -150,12 +144,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const response = await fetchApi("/api/context/selected");
       if (!response.ok) {
         setContext(null);
-        setContextError(
-          await errorDetail(
-            response,
-            "Could not load news, sentiment, or on-chain data.",
-          ),
-        );
+        setContextError(await readApiError(response, t("errors.context")));
         return;
       }
       const body = (await response.json()) as SelectedContext;
@@ -163,11 +152,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setContextError("");
     } catch {
       setContext(null);
-      setContextError("News, sentiment, and on-chain data are unavailable.");
+      setContextError(t("errors.unreachable"));
     } finally {
       setContextPending(false);
     }
-  }, [fetchApi]);
+  }, [fetchApi, t]);
 
   const refreshAnalysis = useCallback(async (selectedAsset: Asset | undefined) => {
     if (!selectedAsset) {
@@ -184,23 +173,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
       if (!response.ok) {
         setAnalysis(null);
-        setAnalysisError(await errorDetail(response, "Could not load the analysis."));
+        setAnalysisError(await readApiError(response, t("errors.analysisLoad")));
         return;
       }
       const body = (await response.json()) as Analysis;
       setAnalysis(body);
       setAnalysisError("");
     } catch {
-      setAnalysisError("Could not load the analysis.");
+      setAnalysisError(t("errors.unreachable"));
     }
-  }, [fetchApi]);
+  }, [fetchApi, t]);
 
   const refreshJournal = useCallback(async () => {
     setJournalPending(true);
     try {
       const response = await fetchApi("/api/journal");
       if (!response.ok) {
-        setJournalError(await errorDetail(response, "Could not load the journal."));
+        setJournalError(await readApiError(response, t("errors.journal")));
         return;
       }
       const body = (await response.json()) as {
@@ -213,11 +202,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setPaperTrades(body.paper_trades);
       setJournalError("");
     } catch {
-      setJournalError("Could not load the journal.");
+      setJournalError(t("errors.unreachable"));
     } finally {
       setJournalPending(false);
     }
-  }, [fetchApi]);
+  }, [fetchApi, t]);
 
   const refreshBacktest = useCallback(async (selectedAsset: Asset | undefined) => {
     if (!selectedAsset) {
@@ -239,18 +228,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
       if (!response.ok) {
         setBacktest(null);
-        setBacktestError(await errorDetail(response, "Could not load the backtest."));
+        setBacktestError(await readApiError(response, t("errors.backtestLoad")));
         return;
       }
       const body = (await response.json()) as BacktestRun;
       setBacktest(body);
       setBacktestError("");
     } catch {
-      setBacktestError("Could not load the backtest.");
+      setBacktestError(t("errors.unreachable"));
     } finally {
       setBacktestLoading(false);
     }
-  }, [fetchApi]);
+  }, [fetchApi, t]);
 
   const refreshBoard = useCallback(async (list: Asset[]) => {
     if (list.length === 0) {
@@ -264,7 +253,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const response = await fetchApi("/api/market/board");
       if (!response.ok) {
         setBoardRows([]);
-        setBoardError(await errorDetail(response, "Could not load the board."));
+        setBoardError(await readApiError(response, t("errors.board")));
         return;
       }
       const body = (await response.json()) as { rows: BoardRow[] };
@@ -272,16 +261,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setBoardError("");
     } catch {
       setBoardRows([]);
-      setBoardError("The board is unavailable.");
+      setBoardError(t("errors.unreachable"));
     } finally {
       setBoardPending(false);
     }
-  }, [fetchApi]);
+  }, [fetchApi, t]);
 
   const applyList = useCallback(
     async (response: Response) => {
       if (!response.ok) {
-        setError("Could not load the watchlist.");
+        setError(await readApiError(response, t("errors.watchlist")));
         return;
       }
       const body = (await response.json()) as { assets: Asset[] };
@@ -304,16 +293,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       refreshContext,
       refreshJournal,
       refreshMarket,
+      t,
     ],
   );
 
   const refresh = useCallback(async () => {
-    const response = await fetchApi("/api/watchlist");
-    if (response.status === 401) {
-      return;
+    try {
+      const response = await fetchApi("/api/watchlist");
+      if (response.status === 401) {
+        return;
+      }
+      await applyList(response);
+    } catch {
+      setError(t("errors.watchlist"));
     }
-    await applyList(response);
-  }, [applyList, fetchApi]);
+  }, [applyList, fetchApi, t]);
 
   useEffect(() => {
     if (!ready || !user) {
@@ -326,45 +320,57 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const addAsset = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      const response = await fetchApi("/api/watchlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol }),
-      });
-      if (!response.ok) {
-        setError(await errorDetail(response, "Could not add that asset."));
-        return;
+      try {
+        const response = await fetchApi("/api/watchlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ symbol }),
+        });
+        if (!response.ok) {
+          setError(await readApiError(response, t("errors.add")));
+          return;
+        }
+        setSymbol("");
+        await refresh();
+      } catch {
+        setError(t("errors.unreachable"));
       }
-      setSymbol("");
-      await refresh();
     },
-    [refresh, symbol, fetchApi],
+    [refresh, symbol, fetchApi, t],
   );
 
   const selectAsset = useCallback(
     async (id: number) => {
-      const response = await fetchApi(`/api/watchlist/${id}/select`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        setError("Could not select that asset.");
-        return;
+      try {
+        const response = await fetchApi(`/api/watchlist/${id}/select`, {
+          method: "POST",
+        });
+        if (!response.ok) {
+          setError(await readApiError(response, t("errors.select")));
+          return;
+        }
+        await refresh();
+      } catch {
+        setError(t("errors.unreachable"));
       }
-      await refresh();
     },
-    [refresh, fetchApi],
+    [refresh, fetchApi, t],
   );
 
   const removeAsset = useCallback(
     async (id: number) => {
-      const response = await fetchApi(`/api/watchlist/${id}`, { method: "DELETE" });
-      if (!response.ok) {
-        setError("Could not remove that asset.");
-        return;
+      try {
+        const response = await fetchApi(`/api/watchlist/${id}`, { method: "DELETE" });
+        if (!response.ok) {
+          setError(await readApiError(response, t("errors.remove")));
+          return;
+        }
+        await refresh();
+      } catch {
+        setError(t("errors.unreachable"));
       }
-      await refresh();
     },
-    [refresh, fetchApi],
+    [refresh, fetchApi, t],
   );
 
   const runDebate = useCallback(async () => {
@@ -379,7 +385,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       const response = await fetchApi("/api/analysis/selected", { method: "POST" });
       if (!response.ok) {
-        setAnalysisError(await errorDetail(response, "Could not run the debate."));
+        setAnalysisError(await readApiError(response, t("errors.analysisRun")));
         return;
       }
       const body = (await response.json()) as Analysis;
@@ -387,14 +393,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setAnalysisError("");
       saved = true;
     } catch {
-      setAnalysisError("The debate service is unavailable.");
+      setAnalysisError(t("errors.unreachable"));
     } finally {
       setAnalysisPending(false);
     }
     if (saved) {
       await refreshJournal();
     }
-  }, [assets, refreshJournal, fetchApi]);
+  }, [assets, refreshJournal, fetchApi, t]);
 
   const runPaperTrade = useCallback(async () => {
     if (!analysis) {
@@ -402,19 +408,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     setPaperPending(true);
     setPaperError("");
-    const response = await fetchApi("/api/paper-trades/selected", {
-      method: "POST",
-    });
-    if (!response.ok) {
-      setPaperError(await errorDetail(response, "Could not run the paper trade."));
+    try {
+      const response = await fetchApi("/api/paper-trades/selected", {
+        method: "POST",
+      });
+      if (!response.ok) {
+        setPaperError(await readApiError(response, t("errors.paper")));
+        return;
+      }
+      const body = (await response.json()) as PaperTrade;
+      setLatestPaperTrade(body);
+      await refreshJournal();
+    } catch {
+      setPaperError(t("errors.unreachable"));
+    } finally {
       setPaperPending(false);
-      return;
     }
-    const body = (await response.json()) as PaperTrade;
-    setLatestPaperTrade(body);
-    setPaperPending(false);
-    await refreshJournal();
-  }, [analysis, refreshJournal, fetchApi]);
+  }, [analysis, refreshJournal, fetchApi, t]);
 
   const runBacktest = useCallback(
     async (days: number) => {
@@ -423,21 +433,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
       setBacktestPending(true);
       setBacktestError("");
-      const response = await fetchApi("/api/backtests/selected", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ days }),
-      });
-      if (!response.ok) {
-        setBacktestError(await errorDetail(response, "Could not run the backtest."));
+      try {
+        const response = await fetchApi("/api/backtests/selected", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ days }),
+        });
+        if (!response.ok) {
+          setBacktestError(await readApiError(response, t("errors.backtestRun")));
+          return;
+        }
+        const body = (await response.json()) as BacktestRun;
+        setBacktest(body);
+      } catch {
+        setBacktestError(t("errors.unreachable"));
+      } finally {
         setBacktestPending(false);
-        return;
       }
-      const body = (await response.json()) as BacktestRun;
-      setBacktest(body);
-      setBacktestPending(false);
     },
-    [assets, fetchApi],
+    [assets, fetchApi, t],
   );
 
   const selected = assets.find((asset) => asset.selected);

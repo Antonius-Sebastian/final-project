@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { readApiError } from "@/lib/api-error";
 import type { Language } from "@/lib/messages";
 
 export type SessionUser = {
@@ -35,41 +36,11 @@ type AuthValue = {
   completeTotp: (challenge: string, code: string) => Promise<string>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<string>;
   replaceUser: (next: SessionUser | null) => void;
-  logout: () => Promise<void>;
+  logout: () => Promise<string>;
   noteSignedOut: () => void;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
-
-function errorMessage(body: unknown, fallback: string): string {
-  if (!body || typeof body !== "object" || !("detail" in body)) {
-    return fallback;
-  }
-  const detail = (body as { detail: unknown }).detail;
-  if (typeof detail === "string" && detail) {
-    return detail;
-  }
-  if (Array.isArray(detail)) {
-    const first = detail[0];
-    if (
-      first &&
-      typeof first === "object" &&
-      "msg" in first &&
-      typeof first.msg === "string"
-    ) {
-      return first.msg;
-    }
-  }
-  return fallback;
-}
-
-async function readError(response: Response, fallback: string): Promise<string> {
-  try {
-    return errorMessage(await response.json(), fallback);
-  } catch {
-    return fallback;
-  }
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -124,10 +95,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         });
       } catch {
-        return "The account service is unavailable.";
+        return "The account service did not respond. Try again.";
       }
       if (!response.ok) {
-        return readError(response, "Could not create the account.");
+        return readApiError(
+          response,
+          "The account was not created. Check the email and password, then try again.",
+        );
       }
       setUser((await response.json()) as SessionUser);
       return "";
@@ -144,10 +118,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ email, password }),
       });
     } catch {
-      return { error: "The account service is unavailable.", challenge: "" };
+      return { error: "The account service did not respond. Try again.", challenge: "" };
     }
     if (!response.ok) {
-      return { error: await readError(response, "Could not sign in."), challenge: "" };
+      return {
+        error: await readApiError(
+          response,
+          "Sign-in did not complete. Check the email and password, then try again.",
+        ),
+        challenge: "",
+      };
     }
     const body = (await response.json()) as SessionUser & {
       totp_required?: boolean;
@@ -169,10 +149,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ challenge, code }),
       });
     } catch {
-      return "The account service is unavailable.";
+      return "The account service did not respond. Try again.";
     }
     if (!response.ok) {
-      return readError(response, "Could not sign in.");
+      return readApiError(response, "That authenticator code was not accepted. Try again.");
     }
     setUser((await response.json()) as SessionUser);
     return "";
@@ -191,17 +171,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         });
       } catch {
-        return "The account service is unavailable.";
+        return "The account service did not respond. Try again.";
       }
       if (response.status === 401) {
-        const message = await readError(response, "Could not change the password.");
+        const message = await readApiError(response, "The password was not changed. Try again.");
         if (message === "Sign in to continue.") {
           setUser(null);
         }
         return message;
       }
       if (!response.ok) {
-        return readError(response, "Could not change the password.");
+        return readApiError(response, "The password was not changed. Try again.");
       }
       return "";
     },
@@ -215,11 +195,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
-      if (response.ok) {
-        setUser(null);
+      if (!response.ok) {
+        return readApiError(response, "Log out did not finish. Try again.");
       }
-    } catch {
       setUser(null);
+      return "";
+    } catch {
+      return "Log out did not finish. The service did not respond. Try again.";
     }
   }, []);
 

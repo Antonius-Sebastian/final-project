@@ -181,6 +181,12 @@
   }
 }
 
+@media (min-width: 768px) {
+  html[data-sidebar="closed"] [data-app-sidebar] {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
