@@ -1,5 +1,5 @@
-import { PrototypeDashboard } from "@/components/prototype/screens";
+import { redirect } from "next/navigation";
 
-export default function PrototypePage() {
-  return <PrototypeDashboard />;
+export default function PrototypeRedirect() {
+  redirect("/");
 }

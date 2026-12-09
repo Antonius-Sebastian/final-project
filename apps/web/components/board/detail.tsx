@@ -1,0 +1,80 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import Link from "next/link";
+
+import { useBoard } from "@/components/board/use-board";
+import {
+  AnalysisPanel,
+  AssetActions,
+  AssetHeader,
+  BacktestPanel,
+  BriefPanel,
+  Enter,
+  JournalPanel,
+  PaperPanel,
+  useDetailWindow,
+} from "@/components/board/shared";
+import { useWorkspace } from "@/lib/workspace-context";
+
+const SYMBOL = /^[A-Z0-9]{1,20}$/;
+
+export function AssetDetail({ symbol }: { symbol: string }) {
+  const normalized = symbol.trim().toUpperCase();
+  const { snapshotFor, status } = useBoard();
+  const { assets, selectAsset } = useWorkspace();
+  const attempted = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!SYMBOL.test(normalized) || status !== "watchlist") {
+      return;
+    }
+    const asset = assets.find((item) => item.symbol.toUpperCase() === normalized);
+    if (!asset || asset.selected || attempted.current === normalized) {
+      return;
+    }
+    attempted.current = normalized;
+    void selectAsset(asset.id);
+  }, [assets, normalized, selectAsset, status]);
+
+  if (!SYMBOL.test(normalized)) {
+    return (
+      <div className="flex flex-col gap-3">
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          Unknown asset
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Asset symbols use letters and digits, up to 20 characters.
+        </p>
+        <Link href="/" className="text-sm font-medium text-primary no-underline">
+          All assets
+        </Link>
+      </div>
+    );
+  }
+
+  const snapshot = snapshotFor(normalized);
+  return <DetailBody key={snapshot.symbol} snapshotSymbol={snapshot.symbol} />;
+}
+
+function DetailBody({ snapshotSymbol }: { snapshotSymbol: string }) {
+  const { snapshotFor } = useBoard();
+  const snapshot = snapshotFor(snapshotSymbol);
+  const { days, setDays } = useDetailWindow(snapshot.backtest?.days);
+
+  return (
+    <Enter className="flex flex-col gap-6">
+      <AssetHeader snapshot={snapshot} />
+      <AssetActions symbol={snapshot.symbol} showDebate showPaper />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <BriefPanel snapshot={snapshot} stacked />
+        <AnalysisPanel snapshot={snapshot} />
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <PaperPanel snapshot={snapshot} stacked />
+        <BacktestPanel snapshot={snapshot} days={days} onDays={setDays} showRun />
+      </div>
+      <JournalPanel snapshot={snapshot} />
+    </Enter>
+  );
+}

@@ -1,5 +1,5 @@
-import { BriefSection } from "@/components/sections/brief-section";
+import { SelectedAssetRedirect } from "@/components/selected-asset-redirect";
 
-export default function BriefPage() {
-  return <BriefSection />;
+export default function BriefRedirect() {
+  return <SelectedAssetRedirect />;
 }

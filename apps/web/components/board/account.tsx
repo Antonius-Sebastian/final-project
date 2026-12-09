@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 
-import { usePrototype } from "@/components/prototype/prototype-context";
 import {
   actionLabel,
   Enter,
   formatQuantity,
   positionLabel,
   SourceBadge,
-} from "@/components/prototype/shared";
-import { usePrototypeData } from "@/components/prototype/use-prototype-data";
+} from "@/components/board/shared";
+import { useBoard } from "@/components/board/use-board";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Card,
@@ -27,9 +26,8 @@ import {
 } from "@/components/ui/empty";
 import { formatUsd } from "@/lib/format";
 
-export function PrototypeJournal() {
-  const { account } = usePrototypeData();
-  const { href } = usePrototype();
+export function JournalScreen() {
+  const { account } = useBoard();
 
   return (
     <Enter className="flex flex-col gap-6">
@@ -71,7 +69,7 @@ export function PrototypeJournal() {
                       {entry.symbol} · {actionLabel(entry.action)}
                     </CardTitle>
                     <Link
-                      href={href(`/prototype/${entry.symbol.toLowerCase()}`)}
+                      href={`/assets/${entry.symbol.toLowerCase()}`}
                       className="text-sm font-medium text-primary no-underline"
                     >
                       Open {entry.symbol}
@@ -107,9 +105,8 @@ export function PrototypeJournal() {
   );
 }
 
-export function PrototypeAccount() {
-  const { account } = usePrototypeData();
-  const { href } = usePrototype();
+export function AccountScreen() {
+  const { account } = useBoard();
 
   return (
     <Enter className="flex flex-col gap-6">
@@ -135,7 +132,7 @@ export function PrototypeAccount() {
           <CardTitle>Virtual cash</CardTitle>
           <CardDescription>
             {account.sample
-              ? "Sample balance for layout review."
+              ? "Sample balance, shown because the watchlist is empty or unavailable."
               : "Balance of the paper account."}
           </CardDescription>
         </CardHeader>
@@ -165,7 +162,7 @@ export function PrototypeAccount() {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
                 >
                   <Link
-                    href={href(`/prototype/${position.symbol.toLowerCase()}`)}
+                    href={`/assets/${position.symbol.toLowerCase()}`}
                     className="font-medium text-primary no-underline"
                   >
                     {position.symbol}

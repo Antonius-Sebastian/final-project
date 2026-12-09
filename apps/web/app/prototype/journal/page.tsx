@@ -1,5 +1,5 @@
-import { PrototypeJournalScreen } from "@/components/prototype/screens";
+import { redirect } from "next/navigation";
 
-export default function PrototypeJournalPage() {
-  return <PrototypeJournalScreen />;
+export default function PrototypeJournalRedirect() {
+  redirect("/journal");
 }

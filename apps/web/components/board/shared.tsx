@@ -4,7 +4,6 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { usePrototype } from "@/components/prototype/prototype-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,7 @@ import {
   type BoardStatus,
   type MetricView,
   type RecommendationView,
-} from "@/lib/prototype-data";
+} from "@/lib/board";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/lib/workspace-context";
 
@@ -226,13 +225,9 @@ function QuoteFigure({ snapshot, align }: { snapshot: AssetSnapshot; align: "sta
 }
 
 export function AssetHeader({ snapshot }: { snapshot: AssetSnapshot }) {
-  const { href } = usePrototype();
   return (
     <header className="flex flex-col gap-4">
-      <Link
-        href={href("/prototype")}
-        className="w-fit text-sm font-medium text-primary no-underline"
-      >
+      <Link href="/" className="w-fit text-sm font-medium text-primary no-underline">
         All assets
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -314,9 +309,9 @@ export function AssetActions({
   );
   const isSelected = selected?.symbol.toUpperCase() === symbol.toUpperCase();
   const note = !asset
-    ? `${symbol} is sample data on this board. Add it on the watchlist, then select it, to run the agents.`
+    ? `${symbol} is sample data. Add it on the dashboard to track it and run the agents.`
     : !isSelected
-      ? "Select this asset to load its live brief and run the debate."
+      ? "Select this asset to load its live price, sentiment, and headlines."
       : showPaper && !analysis
         ? "Run the debate before recording a paper trade."
         : null;

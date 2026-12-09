@@ -1,5 +1,5 @@
-import { PaperSection } from "@/components/sections/paper-section";
+import { SelectedAssetRedirect } from "@/components/selected-asset-redirect";
 
-export default function PaperPage() {
-  return <PaperSection />;
+export default function PaperRedirect() {
+  return <SelectedAssetRedirect />;
 }

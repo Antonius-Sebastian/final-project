@@ -9,10 +9,10 @@ import {
   type AssetSnapshot,
   type BoardStatus,
   type WorkspaceSlice,
-} from "@/lib/prototype-data";
+} from "@/lib/board";
 import { useWorkspace } from "@/lib/workspace-context";
 
-export function usePrototypeData(): {
+export function useBoard(): {
   status: BoardStatus;
   error: string;
   rows: AssetSnapshot[];
@@ -49,11 +49,13 @@ export function usePrototypeData(): {
     paperCash: workspace.paperCash,
     journalError: workspace.journalError,
   });
-  const watchlistMode = status === "watchlist";
-  const symbols = watchlistMode
+  const live = status === "watchlist";
+  const symbols = live
     ? workspace.assets.map((asset) => asset.symbol)
-    : SAMPLE_SYMBOLS;
-  const rows = symbols.map((symbol) => buildSnapshot(symbol, slice, watchlistMode));
+    : status === "pending"
+      ? []
+      : SAMPLE_SYMBOLS;
+  const rows = symbols.map((symbol) => buildSnapshot(symbol, slice, live));
   const account = buildAccount(slice, status, rows);
 
   return {
@@ -64,10 +66,7 @@ export function usePrototypeData(): {
     selectedSymbol: slice.selectedSymbol?.toUpperCase() ?? null,
     snapshotFor(symbol: string) {
       const key = symbol.toUpperCase();
-      return (
-        rows.find((row) => row.symbol === key) ??
-        buildSnapshot(key, slice, watchlistMode)
-      );
+      return rows.find((row) => row.symbol === key) ?? buildSnapshot(key, slice, live);
     },
   };
 }

@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { Dashboard } from "@/components/board/dashboard";
 
 export default function Home() {
-  redirect("/watchlist");
+  return <Dashboard />;
 }

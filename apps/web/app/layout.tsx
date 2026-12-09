@@ -7,7 +7,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Analysis Room",
   description:
-    "Watchlist, brief, multi-agent debate, paper trades, journal, and backtest for one selected cryptocurrency. Educational simulation only.",
+    "Dashboard of tracked assets, with a brief, multi-agent debate, paper trade, journal, and backtest for the one you open. Educational simulation only.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

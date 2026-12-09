@@ -1,5 +1,5 @@
-import { PrototypeAccountScreen } from "@/components/prototype/screens";
+import { redirect } from "next/navigation";
 
-export default function PrototypeAccountPage() {
-  return <PrototypeAccountScreen />;
+export default function PrototypeAccountRedirect() {
+  redirect("/account");
 }

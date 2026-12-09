@@ -1,9 +1,10 @@
 /**
- * Isolated data for the layout prototypes under /prototype.
- * Sample figures are illustrative. Live watchlist data is overlaid only for
- * the selected asset, because the API serves market, sentiment, and the
- * latest recommendation one selected asset at a time.
- * The existing journey routes do not import this module.
+ * Dashboard and asset-detail view models.
+ * Sample figures are used only when the watchlist is empty or unavailable.
+ * Price, 24h change, sentiment, and headlines come from the selected asset.
+ * Other listed assets use the journal for the latest recommendation and any
+ * paper position. The 7-day line is illustrative: the quote endpoint has no
+ * daily history, and a backtest run is the only caller of CoinGecko history.
  */
 
 import type {
@@ -17,42 +18,6 @@ import type {
 
 export const SIM_DISCLAIMER =
   "Educational decision-support only. Not financial advice. No live orders and no real funds.";
-
-export const VARIANT_IDS = ["ledger", "desk", "split"] as const;
-
-export type VariantId = (typeof VARIANT_IDS)[number];
-
-export const VARIANTS: {
-  id: VariantId;
-  label: string;
-  blurb: string;
-}[] = [
-  {
-    id: "ledger",
-    label: "Table",
-    blurb:
-      "Scan every asset in one table. Open an asset for a tabbed page: brief, analysis, paper trade, journal, and backtest.",
-  },
-  {
-    id: "desk",
-    label: "Cards",
-    blurb:
-      "Read assets as cards. Open one scrolling page with those sections, and actions that stay on screen.",
-  },
-  {
-    id: "split",
-    label: "Split",
-    blurb:
-      "Keep the asset list on screen with a preview beside it, then open the full detail page for the rest.",
-  },
-];
-
-export function parseVariant(value: string | null): VariantId {
-  if (value === "desk" || value === "split" || value === "ledger") {
-    return value;
-  }
-  return "ledger";
-}
 
 export type BoardStatus = "pending" | "empty" | "unavailable" | "watchlist";
 
@@ -76,15 +41,15 @@ export function boardStatus(input: {
 
 export function boardStatusCopy(status: BoardStatus): string {
   if (status === "watchlist") {
-    return "Your watchlist. The selected asset uses live price, sentiment, and the latest recommendation when the API has them. Every other figure is marked Sample.";
+    return "Price, 24-hour change, sentiment, and headlines load for the selected asset. Other rows use the journal for the latest recommendation and any paper position. The 7-day line is a sample series, because the quote has no daily history.";
   }
   if (status === "unavailable") {
     return "The watchlist could not be loaded, so sample assets stand in. Figures marked Sample are illustrative.";
   }
   if (status === "empty") {
-    return "Your watchlist is empty. Sample assets stand in until you add some on the current journey.";
+    return "Your watchlist is empty. Sample assets stand in until you add one. Figures marked Sample are illustrative.";
   }
-  return "Sample assets, shown until your watchlist responds. Figures marked Sample are illustrative.";
+  return "Loading your watchlist.";
 }
 
 export type QuoteView = {
@@ -716,7 +681,7 @@ function generatedSnapshot(symbol: string): AssetSnapshot {
     up,
     down: 100 - up,
     action,
-    rationale: `Sample recommendation for ${symbol}. The agents have not run for this asset in the prototype.`,
+    rationale: `Sample recommendation for ${symbol}. The agents have not run for this asset.`,
     bullish: ["Sample point in favor, for layout review only."],
     bearish: ["Sample point against, for layout review only."],
     size: action === "hold" ? 0 : 5,
@@ -836,38 +801,89 @@ export function netQuantity(trades: PaperTrade[], symbol: string): number {
   return quantity;
 }
 
+function analysesFor(slice: WorkspaceSlice, symbol: string): Analysis[] {
+  return slice.journalAnalyses
+    .filter((entry) => entry.symbol.toUpperCase() === symbol)
+    .slice()
+    .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+}
+
+function fromListed(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
+  const waitingOnJournal = slice.journalPending && slice.paperCash === null;
+  const analyses = analysesFor(slice, symbol);
+  const latest = analyses[0] ?? null;
+  const fills = slice.paperTrades
+    .filter((trade) => trade.symbol.toUpperCase() === symbol)
+    .map(fillFromTrade);
+  return {
+    symbol,
+    name: assetName(symbol),
+    sample: false,
+    quote: null,
+    quoteError: null,
+    quoteLoading: false,
+    sparkline: null,
+    sparklineSample: false,
+    sentiment: null,
+    sentimentError: null,
+    sentimentLoading: false,
+    headlines: null,
+    headlinesError: null,
+    headlinesLoading: false,
+    recommendation: latest ? recommendationFromAnalysis(latest) : null,
+    recommendationError: null,
+    recommendationLoading: waitingOnJournal && !latest,
+    positionQuantity: waitingOnJournal ? null : netQuantity(slice.paperTrades, symbol),
+    positionLoading: waitingOnJournal,
+    fills,
+    cashUsd: slice.paperCash,
+    cashSample: false,
+    journal: analyses.map(journalFromAnalysis),
+    backtest: null,
+    backtestError: null,
+    backtestLoading: false,
+  };
+}
+
 function fromWorkspace(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
   const waitingOnJournal = slice.journalPending && slice.paperCash === null;
-  const quote = slice.market
+  const market =
+    slice.market && slice.market.symbol.toUpperCase() === symbol ? slice.market : null;
+  const context =
+    slice.context && slice.context.symbol.toUpperCase() === symbol ? slice.context : null;
+  const analysis =
+    slice.analysis && slice.analysis.symbol.toUpperCase() === symbol
+      ? slice.analysis
+      : null;
+  const quote = market
     ? {
-        priceUsd: slice.market.price_usd,
-        change24hPercent: slice.market.change_24h_percent,
-        asOfLabel: new Date(slice.market.as_of).toLocaleString(),
+        priceUsd: market.price_usd,
+        change24hPercent: market.change_24h_percent,
+        asOfLabel: new Date(market.as_of).toLocaleString(),
       }
     : null;
   const sentiment =
-    slice.context &&
-    !slice.context.sentiment.error &&
-    slice.context.sentiment.votes_up_percent !== null
+    context &&
+    !context.sentiment.error &&
+    context.sentiment.votes_up_percent !== null
       ? {
-          upPercent: slice.context.sentiment.votes_up_percent,
-          downPercent: slice.context.sentiment.votes_down_percent ?? 0,
-          asOfLabel: slice.context.sentiment.as_of
-            ? new Date(slice.context.sentiment.as_of).toLocaleString()
+          upPercent: context.sentiment.votes_up_percent,
+          downPercent: context.sentiment.votes_down_percent ?? 0,
+          asOfLabel: context.sentiment.as_of
+            ? new Date(context.sentiment.as_of).toLocaleString()
             : null,
         }
       : null;
-  const headlines = slice.context
-    ? slice.context.news.items.map((item) => ({
+  const headlines = context
+    ? context.news.items.map((item) => ({
         title: item.title,
         source: item.source ?? "Source unknown",
         when: item.published_at ? new Date(item.published_at).toLocaleString() : "",
         href: item.url,
       }))
     : null;
-  const journal = slice.journalAnalyses
-    .filter((entry) => entry.symbol.toUpperCase() === symbol)
-    .map(journalFromAnalysis);
+  const analyses = analysesFor(slice, symbol);
+  const latest = analyses[0] ?? null;
   const fills = slice.paperTrades
     .filter((trade) => trade.symbol.toUpperCase() === symbol)
     .map(fillFromTrade);
@@ -882,6 +898,7 @@ function fromWorkspace(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
           disclaimer: slice.backtest.disclaimer,
         }
       : null;
+  const recommendationSource = analysis ?? latest;
 
   return {
     symbol,
@@ -889,44 +906,52 @@ function fromWorkspace(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
     sample: false,
     quote,
     quoteError: slice.marketError || null,
-    quoteLoading: slice.marketPending && !slice.market,
+    quoteLoading: slice.marketPending && !market,
     sparkline: quote
       ? weekSeries(symbol, quote.priceUsd, quote.change24hPercent)
       : null,
     sparklineSample: true,
     sentiment,
-    sentimentError:
-      slice.contextError || slice.context?.sentiment.error || null,
-    sentimentLoading: slice.contextPending && !slice.context,
+    sentimentError: context
+      ? context.sentiment.error
+      : slice.contextError || null,
+    sentimentLoading: !context && slice.contextPending,
     headlines,
-    headlinesError: slice.contextError || slice.context?.news.error || null,
-    headlinesLoading: slice.contextPending && !slice.context,
-    recommendation: slice.analysis ? recommendationFromAnalysis(slice.analysis) : null,
-    recommendationError: slice.analysisError || null,
-    recommendationLoading: slice.analysisPending && !slice.analysis,
+    headlinesError: context ? context.news.error : slice.contextError || null,
+    headlinesLoading: !context && slice.contextPending,
+    recommendation: recommendationSource
+      ? recommendationFromAnalysis(recommendationSource)
+      : null,
+    recommendationError: analysis ? null : slice.analysisError || null,
+    recommendationLoading: !recommendationSource && (slice.analysisPending || waitingOnJournal),
     positionQuantity: waitingOnJournal ? null : netQuantity(slice.paperTrades, symbol),
     positionLoading: waitingOnJournal,
     fills,
     cashUsd: slice.paperCash,
     cashSample: false,
-    journal,
+    journal: analyses.map(journalFromAnalysis),
     backtest,
-    backtestError: slice.backtestError || null,
-    backtestLoading:
-      (slice.backtestLoading || slice.backtestPending) && !backtest,
+    backtestError:
+      slice.backtest && slice.backtest.symbol.toUpperCase() !== symbol
+        ? null
+        : slice.backtestError || null,
+    backtestLoading: !backtest && (slice.backtestLoading || slice.backtestPending),
   };
 }
 
 export function buildSnapshot(
   symbol: string,
   slice: WorkspaceSlice,
-  watchlistMode: boolean,
+  live: boolean,
 ): AssetSnapshot {
   const key = symbol.trim().toUpperCase();
-  if (watchlistMode && slice.selectedSymbol?.toUpperCase() === key) {
+  if (!live) {
+    return fromSample(key);
+  }
+  if (slice.selectedSymbol?.toUpperCase() === key) {
     return fromWorkspace(key, slice);
   }
-  return fromSample(key);
+  return fromListed(key, slice);
 }
 
 export function buildAccount(
@@ -934,6 +959,18 @@ export function buildAccount(
   status: BoardStatus,
   rows: AssetSnapshot[],
 ): AccountView {
+  if (status === "pending") {
+    return {
+      sample: false,
+      cashUsd: null,
+      cashLoading: true,
+      error: null,
+      entries: [],
+      fills: [],
+      positions: [],
+    };
+  }
+
   if (status !== "watchlist") {
     return {
       sample: true,
