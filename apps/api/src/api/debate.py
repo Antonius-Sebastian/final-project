@@ -30,9 +30,11 @@ class AnalysisContext:
     votes_up_percent: float | None = None
     votes_down_percent: float | None = None
     headlines: tuple[str, ...] = ()
+    onchain_lines: tuple[str, ...] = ()
     market_error: str | None = None
     sentiment_error: str | None = None
     news_error: str | None = None
+    onchain_error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,11 @@ def _context_block(ctx: AnalysisContext) -> str:
         lines.append(f"News unavailable: {ctx.news_error}")
     else:
         lines.append("No recent headlines.")
+    if ctx.onchain_lines:
+        lines.append("On-chain:")
+        lines.extend(f"- {line}" for line in ctx.onchain_lines)
+    elif ctx.onchain_error:
+        lines.append(f"On-chain unavailable: {ctx.onchain_error}")
     return "\n".join(lines)
 
 

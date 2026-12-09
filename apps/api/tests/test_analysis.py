@@ -7,11 +7,18 @@ from fastapi.testclient import TestClient
 from api.analysis import (
     reset_latest_analysis,
     set_analysis_news_connector,
+    set_analysis_onchain_connector,
     set_analysis_price_connector,
     set_analysis_sentiment_connector,
     set_llm_client,
 )
 from api.connectors.news import NewsItem, default_news_connector
+from api.connectors.onchain import (
+    OnChainLookupError,
+    OnChainMetric,
+    OnChainSnapshot,
+    default_onchain_connector,
+)
 from api.connectors.price import PriceQuote, default_price_connector
 from api.connectors.sentiment import SentimentSnapshot, default_sentiment_connector
 from api.llm import LlmError, default_llm_client
@@ -68,6 +75,20 @@ class FixedSentiment:
         )
 
 
+class FixedOnChain:
+    def __init__(self, error: Exception | None = None) -> None:
+        self._error = error
+
+    def fetch_onchain(self, symbol: str) -> OnChainSnapshot:
+        if self._error is not None:
+            raise self._error
+        return OnChainSnapshot(
+            symbol=symbol.upper(),
+            metrics=(OnChainMetric(label="Transactions", value=12.0),),
+            as_of=datetime(2026, 12, 8, tzinfo=UTC),
+        )
+
+
 def _scripted_replies() -> list[str]:
     return [
         "Bullish opening: strong demand and constructive structure.",
@@ -103,12 +124,14 @@ def reset_state() -> None:
     set_analysis_price_connector(default_price_connector)
     set_analysis_news_connector(default_news_connector)
     set_analysis_sentiment_connector(default_sentiment_connector)
+    set_analysis_onchain_connector(FixedOnChain())
     reset_latest_analysis()
     yield
     set_llm_client(default_llm_client)
     set_analysis_price_connector(default_price_connector)
     set_analysis_news_connector(default_news_connector)
     set_analysis_sentiment_connector(default_sentiment_connector)
+    set_analysis_onchain_connector(default_onchain_connector)
     reset_latest_analysis()
 
 
@@ -180,6 +203,24 @@ def test_analysis_surfaces_missing_llm_key() -> None:
     response = client.post("/analysis/selected")
     assert response.status_code == 503
     assert "LLM_API_KEY" in response.json()["detail"]
+
+
+def test_analysis_runs_when_onchain_fails() -> None:
+    asset = client.post("/watchlist", json={"symbol": "SOL"}).json()
+    client.post(f"/watchlist/{asset['id']}/select")
+    llm = ScriptedLlm(_scripted_replies())
+    set_llm_client(llm)
+    set_analysis_price_connector(FixedPrice())
+    set_analysis_news_connector(FixedNews())
+    set_analysis_sentiment_connector(FixedSentiment())
+    set_analysis_onchain_connector(
+        FixedOnChain(error=OnChainLookupError("on-chain down"))
+    )
+
+    response = client.post("/analysis/selected")
+    assert response.status_code == 201
+    assert response.json()["recommendation"]["action"] == "hold"
+    assert "On-chain unavailable: on-chain down" in llm.calls[0][1]
 
 
 def test_get_analysis_mismatched_selection() -> None:

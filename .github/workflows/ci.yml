@@ -28,6 +28,9 @@ jobs:
       - name: Install dependencies
         run: pnpm --dir apps/web install --frozen-lockfile
 
+      - name: Guest access test
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test apps/web/lib/guest-access.test.ts
+
       - name: Lint
         run: pnpm --dir apps/web lint
 

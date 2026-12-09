@@ -13,6 +13,10 @@ export function formatChange(value: number | null): string {
   return `${sign}${value.toFixed(2)}%`;
 }
 
+export function formatCount(value: number): string {
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
+}
+
 export function formatPercent(value: number | null): string {
   if (value === null) {
     return "n/a";

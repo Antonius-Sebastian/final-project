@@ -16,6 +16,11 @@ from api.connectors.news import (
     NewsLookupError,
     default_news_connector,
 )
+from api.connectors.onchain import (
+    OnChainConnector,
+    OnChainLookupError,
+    default_onchain_connector,
+)
 from api.connectors.price import (
     PriceConnector,
     PriceLookupError,
@@ -36,6 +41,7 @@ _llm_client: LlmClient = default_llm_client
 _price_connector: PriceConnector = default_price_connector
 _news_connector: NewsConnector = default_news_connector
 _sentiment_connector: SentimentConnector = default_sentiment_connector
+_onchain_connector: OnChainConnector = default_onchain_connector
 _latest: dict[int, DebateResult] = {}
 
 
@@ -57,6 +63,11 @@ def set_analysis_news_connector(connector: NewsConnector) -> None:
 def set_analysis_sentiment_connector(connector: SentimentConnector) -> None:
     global _sentiment_connector
     _sentiment_connector = connector
+
+
+def set_analysis_onchain_connector(connector: OnChainConnector) -> None:
+    global _onchain_connector
+    _onchain_connector = connector
 
 
 def reset_latest_analysis() -> None:
@@ -149,6 +160,17 @@ def _gather_context(symbol: str) -> AnalysisContext:
     except SentimentLookupError as exc:
         sentiment_error = str(exc)
 
+    onchain_lines: tuple[str, ...] = ()
+    onchain_error: str | None = None
+    try:
+        snapshot = _onchain_connector.fetch_onchain(symbol)
+        parts = [f"{metric.label} {metric.value:.0f}" for metric in snapshot.metrics]
+        onchain_lines = (
+            f"{'; '.join(parts)} as of {snapshot.as_of.date().isoformat()}",
+        )
+    except OnChainLookupError as exc:
+        onchain_error = str(exc)
+
     return AnalysisContext(
         symbol=symbol.upper(),
         price_usd=price_usd,
@@ -156,9 +178,11 @@ def _gather_context(symbol: str) -> AnalysisContext:
         votes_up_percent=votes_up_percent,
         votes_down_percent=votes_down_percent,
         headlines=tuple(headlines),
+        onchain_lines=onchain_lines,
         market_error=market_error,
         sentiment_error=sentiment_error,
         news_error=news_error,
+        onchain_error=onchain_error,
     )
 
 

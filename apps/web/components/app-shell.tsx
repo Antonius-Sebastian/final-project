@@ -17,6 +17,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth-context";
+import { guestRedirect } from "@/lib/guest-access";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -36,6 +37,11 @@ const NAV = [
     current: (pathname: string) => pathname.startsWith("/account"),
   },
   {
+    href: "/settings",
+    label: "Settings",
+    current: (pathname: string) => pathname.startsWith("/settings"),
+  },
+  {
     href: "/help",
     label: "Help",
     current: (pathname: string) => pathname === "/help",
@@ -46,13 +52,7 @@ const AUTH_ROUTES = new Set(["/login", "/register"]);
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <QuietFrame>
-          <p className="text-sm text-muted-foreground">Checking your session…</p>
-        </QuietFrame>
-      }
-    >
+    <Suspense fallback={<PublicFrame>{children}</PublicFrame>}>
       <ShellBody>{children}</ShellBody>
     </Suspense>
   );
@@ -63,32 +63,29 @@ function ShellBody({ children }: { children: ReactNode }) {
   const { ready, user } = useAuth();
   const authRoute = AUTH_ROUTES.has(pathname);
 
-  const action = quietAction(pathname);
-
   if (authRoute) {
     if (ready && user) {
       return <Replace href="/" />;
     }
-    return (
-      <QuietFrame narrow action={action}>
-        {children}
-      </QuietFrame>
-    );
+    return <PublicFrame narrow>{children}</PublicFrame>;
   }
 
   if (!ready) {
+    if (pathname === "/") {
+      return <PublicFrame>{children}</PublicFrame>;
+    }
     return (
-      <QuietFrame action={action}>
+      <PublicFrame>
         <p className="text-sm text-muted-foreground">Checking your session…</p>
-      </QuietFrame>
+      </PublicFrame>
     );
   }
 
   if (!user) {
-    if (pathname === "/help") {
-      return <QuietFrame action={action}>{children}</QuietFrame>;
+    if (guestRedirect(pathname)) {
+      return <Replace href="/login" />;
     }
-    return <Replace href="/login" />;
+    return <PublicFrame>{children}</PublicFrame>;
   }
 
   return <WorkspaceFrame>{children}</WorkspaceFrame>;
@@ -102,63 +99,44 @@ function Replace({ href }: { href: string }) {
   }, [href, router]);
 
   return (
-    <QuietFrame action={quietAction(href)}>
+    <PublicFrame narrow={href === "/login"}>
       <p className="text-sm text-muted-foreground">
         {href === "/login" ? "Opening log in…" : "Opening the dashboard…"}
       </p>
-    </QuietFrame>
+    </PublicFrame>
   );
 }
 
-function QuietFrame({
+function PublicFrame({
   children,
   narrow = false,
-  action,
 }: {
   children: ReactNode;
   narrow?: boolean;
-  action?: ReactNode;
 }) {
   return (
     <div className="relative min-h-svh">
       <div
         className={cn(
-          "mx-auto flex w-full flex-col gap-8 px-4 py-8 md:py-12",
-          narrow ? "min-h-svh max-w-md justify-center" : "max-w-3xl",
+          "mx-auto flex w-full flex-col px-4 py-8 md:px-6 md:py-12",
+          narrow ? "min-h-svh max-w-md justify-center gap-8" : "max-w-3xl gap-14",
         )}
       >
         <header className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-heading text-2xl font-semibold tracking-tight text-foreground">
+            <Link
+              href="/"
+              className="font-heading text-2xl font-semibold tracking-tight text-foreground no-underline transition-colors duration-150 hover:text-primary"
+            >
               Analysis Room
-            </p>
+            </Link>
             <p className="mt-1 text-xs text-muted-foreground">Simulation only.</p>
           </div>
-          <div className="flex items-center gap-3">
-            {action}
-            <ColorModeToggle />
-          </div>
+          <ColorModeToggle />
         </header>
         {children}
       </div>
     </div>
-  );
-}
-
-function quietAction(pathname: string) {
-  const className =
-    "text-sm font-medium text-muted-foreground no-underline transition-colors duration-150 hover:text-primary";
-  if (pathname === "/help") {
-    return (
-      <Link href="/login" className={className}>
-        Log in
-      </Link>
-    );
-  }
-  return (
-    <Link href="/help" className={className}>
-      Help
-    </Link>
   );
 }
 

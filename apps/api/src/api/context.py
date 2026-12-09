@@ -10,6 +10,11 @@ from api.connectors.news import (
     NewsLookupError,
     default_news_connector,
 )
+from api.connectors.onchain import (
+    OnChainConnector,
+    OnChainLookupError,
+    default_onchain_connector,
+)
 from api.connectors.sentiment import (
     SentimentConnector,
     SentimentLookupError,
@@ -21,6 +26,7 @@ router = APIRouter(tags=["context"])
 
 _news_connector: NewsConnector = default_news_connector
 _sentiment_connector: SentimentConnector = default_sentiment_connector
+_onchain_connector: OnChainConnector = default_onchain_connector
 
 
 def set_news_connector(connector: NewsConnector) -> None:
@@ -31,6 +37,11 @@ def set_news_connector(connector: NewsConnector) -> None:
 def set_sentiment_connector(connector: SentimentConnector) -> None:
     global _sentiment_connector
     _sentiment_connector = connector
+
+
+def set_onchain_connector(connector: OnChainConnector) -> None:
+    global _onchain_connector
+    _onchain_connector = connector
 
 
 class NewsItemOut(BaseModel):
@@ -52,10 +63,22 @@ class SentimentSectionOut(BaseModel):
     error: str | None
 
 
+class OnChainMetricOut(BaseModel):
+    label: str
+    value: float
+
+
+class OnChainSectionOut(BaseModel):
+    metrics: list[OnChainMetricOut]
+    as_of: datetime | None
+    error: str | None
+
+
 class SelectedContextOut(BaseModel):
     symbol: str
     news: NewsSectionOut
     sentiment: SentimentSectionOut
+    onchain: OnChainSectionOut
 
 
 def _selected_symbol(user_id: int) -> str:
@@ -123,8 +146,23 @@ def selected_context(user_id: UserId) -> SelectedContextOut:
             error=str(exc),
         )
 
+    onchain = OnChainSectionOut(metrics=[], as_of=None, error=None)
+    try:
+        snapshot = _onchain_connector.fetch_onchain(symbol)
+        onchain = OnChainSectionOut(
+            metrics=[
+                OnChainMetricOut(label=metric.label, value=metric.value)
+                for metric in snapshot.metrics
+            ],
+            as_of=snapshot.as_of,
+            error=None,
+        )
+    except OnChainLookupError as exc:
+        onchain = OnChainSectionOut(metrics=[], as_of=None, error=str(exc))
+
     return SelectedContextOut(
         symbol=symbol.upper(),
         news=NewsSectionOut(items=news_items, error=news_error),
         sentiment=sentiment,
+        onchain=onchain,
     )

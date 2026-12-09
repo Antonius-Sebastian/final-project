@@ -12,18 +12,21 @@ New features are welcome when they fit this project: multi-agent paper-trading d
 - [x] Paper trade (simulated account, no live order).
 - [x] Journal of past analyses, recommendations, and paper trades.
 - [x] Backtest compared with buy-and-hold on the same asset and window.
-- [x] UX flow redesign. Split is the app: `/` is the asset list plus preview, `/assets/[symbol]` holds the brief, debate, paper trade, journal entries for that asset, and backtest. Header links are Dashboard, Journal, Paper account, and Help, with a dark/light control at the far right. Table and Cards prototypes are removed. `/brief`, `/analysis`, `/paper`, and `/backtest` redirect to the selected asset, or to `/` when none is selected.
+- [x] UX flow redesign. Split is the app: `/assets/[symbol]` holds the brief, debate, paper trade, journal entries for that asset, and backtest. Table and Cards prototypes are removed. `/brief`, `/analysis`, `/paper`, and `/backtest` redirect to the selected asset, or to `/` when none is selected. The signed-in navigation is the sidebar described below.
 - [x] Graphite Night as the default theme. A header sun/moon button switches to Graphite Day. The choice is stored in this browser.
 - [x] shadcn/ui and Motion.
-- [x] Help page at `/help`: what the app is, each page, and the suggested flow. Linked from the header. No interactive tour.
-- [x] GitHub Actions CI on push to `main` and on pull requests. Web installs with pnpm from the lockfile, then runs lint, typecheck, and build. API installs with uv from the lockfile, then runs ruff lint, format check, and package build. No API keys.
-- [x] Accounts. Register, log in, and log out with email and password. The API stores a scrypt hash and a server-side session. The browser keeps an HttpOnly session cookie. Watchlist, analysis, paper trades, journal, and backtests belong to the signed-in user. A new account starts at $10,000 virtual cash. Help stays available before sign-in. No profile page, password reset, or admin role. Rows that belonged to the old single local user are removed on startup because they had no password.
-- [x] `docs/product.md` and `DESIGN.md` describe the current app. `/` is the asset list plus preview. `/assets/[symbol]` holds the brief, debate, paper trade, journal entries for that asset, and backtest. Header links are Dashboard, Journal, Paper account, and Help, with the signed-in email and log out, then the dark/light control at the far right. Graphite Night is the default. The sun/moon control switches to Graphite Day. Older routes redirect.
+- [x] Help page at `/help`: what the app is, each page, and the suggested flow. Signed in only. A logged-out visit redirects to log in. No public Help link. No interactive tour.
+- [x] GitHub Actions CI on push to `main` and on pull requests. Web installs with pnpm from the lockfile, then runs the logged-out help redirect test, lint, typecheck, and build. API installs with uv from the lockfile, then runs ruff lint, format check, and package build. No API keys.
+- [x] Accounts. Register, log in, and log out with email and password. The API stores a scrypt hash and a server-side session. The browser keeps an HttpOnly session cookie. Watchlist, analysis, paper trades, journal, and backtests belong to the signed-in user. A new account starts at $10,000 virtual cash. Rows that belonged to the old single local user are removed on startup because they had no password.
+- [x] Settings for the signed-in user at `/settings`. The email is shown. The password changes when the current password matches and the new one is 8 to 128 characters. Bring-your-own-key, language, and preferences are on the page as disabled placeholders marked not live. No forgot-password or reset-password flow.
+- [x] Logged-out landing page at `/`: a short product introduction, Log in, and Register. No sidebar and no app navigation. After login the visitor is on the dashboard. Help is not linked while signed out, and `/help` redirects to log in when there is no session.
+- [x] On-chain data for the selected asset, from the Coin Metrics community API (no API key): daily active addresses, transactions, and transfers. Shown on the asset page. A provider failure, including an asset outside the free catalog, is an error in that section.
+- [x] Reliability part 1. A failed price, news, sentiment, on-chain, or LLM call stays a clear error in that section. The asset page still renders. No retry infrastructure, secret manager, or deploy.
+- [x] `docs/product.md` and `DESIGN.md` describe the current app. Signed-out `/` is the landing page. Signed-in `/` is the asset list plus preview. `/assets/[symbol]` holds the brief (including on-chain), debate, paper trade, journal entries for that asset, and backtest. The sidebar is Dashboard, Journal, Paper account, Settings, and Help, with the signed-in email and log out, then the dark/light control. Graphite Night is the default. The sun/moon control switches to Graphite Day. Older routes redirect.
 
 ## Already true
 
-- [x] No on-chain connector yet. The on-chain provider is still open.
-- [x] CoinGecko public API rate limits apply to price, sentiment, and backtest history.
+- [x] CoinGecko public API rate limits apply to price, sentiment, and backtest history. The Coin Metrics community catalog does not include on-chain series for every asset; those assets show a section error.
 - [x] `.env` is not in git. API keys stay on the server. `.env.example` may be committed.
 
 ## Later
@@ -49,19 +52,8 @@ Not current work. Do not treat these as the next implementation slice.
 
 Do not implement these now.
 
-- [ ] Auth extras
-  - Change password.
-  - Forgot password and reset password.
-  - Register, login, and logout are done (see Done).
-- [ ] User settings / profile page
-  - A page for the signed-in user’s own settings.
-  - Not started. Depends on auth.
-- [ ] Admin / super user
-  - A role above a normal account.
-  - What that role can do is not decided.
-- [ ] On-chain data
-  - No connector yet.
-  - The on-chain provider is still open.
-- [ ] Reliability
-  - A failed data source or LLM should stay a clear error.
-  - Still open.
+- [ ] Forgot password and reset password.
+- [ ] Super user for connector, LLM, and BYOK configuration.
+- [ ] Stronger auth and security: rate limits, 2FA, and a fuller password policy.
+- [ ] Clearer per-user profile fields: username, live BYOK, and password rules beyond the current 8-to-128-character check.
+- [ ] Reliability part 2. Part 1 (a failed section stays an error and the page still renders) is done. Retries, secret management, and deploy stay out.

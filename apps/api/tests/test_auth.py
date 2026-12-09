@@ -235,6 +235,80 @@ def test_user_data_requires_a_session_and_stays_private() -> None:
     assert second.get("/paper-trades").json()["trades"] == []
 
 
+def test_change_password_keeps_the_session() -> None:
+    registered = client.post(
+        "/auth/register",
+        json={"email": TEST_EMAIL, "password": TEST_PASSWORD},
+    )
+    assert registered.status_code == 201
+    changed = client.post(
+        "/auth/password",
+        json={
+            "current_password": TEST_PASSWORD,
+            "new_password": "another-secret",
+        },
+    )
+    assert changed.status_code == 204
+    assert changed.content == b""
+    assert client.get("/auth/session").status_code == 200
+
+    fresh = TestClient(app)
+    old = fresh.post(
+        "/auth/login",
+        json={"email": TEST_EMAIL, "password": TEST_PASSWORD},
+    )
+    assert old.status_code == 401
+    logged_in = fresh.post(
+        "/auth/login",
+        json={"email": TEST_EMAIL, "password": "another-secret"},
+    )
+    assert logged_in.status_code == 200
+    assert logged_in.json()["email"] == TEST_EMAIL
+    assert "password" not in logged_in.text
+
+
+def test_change_password_rejects_wrong_current_short_and_anonymous() -> None:
+    anonymous = TestClient(app)
+    denied = anonymous.post(
+        "/auth/password",
+        json={"current_password": TEST_PASSWORD, "new_password": "another-secret"},
+    )
+    assert denied.status_code == 401
+
+    assert (
+        client.post(
+            "/auth/register",
+            json={"email": TEST_EMAIL, "password": TEST_PASSWORD},
+        ).status_code
+        == 201
+    )
+    wrong = client.post(
+        "/auth/password",
+        json={"current_password": "wrong-password", "new_password": "another-secret"},
+    )
+    assert wrong.status_code == 401
+    assert wrong.json()["detail"] == "Current password is incorrect."
+    short = client.post(
+        "/auth/password",
+        json={"current_password": TEST_PASSWORD, "new_password": "short"},
+    )
+    assert short.status_code == 400
+    same = client.post(
+        "/auth/password",
+        json={"current_password": TEST_PASSWORD, "new_password": TEST_PASSWORD},
+    )
+    assert same.status_code == 400
+
+    fresh = TestClient(app)
+    assert (
+        fresh.post(
+            "/auth/login",
+            json={"email": TEST_EMAIL, "password": TEST_PASSWORD},
+        ).status_code
+        == 200
+    )
+
+
 def test_account_store_unavailable(monkeypatch) -> None:
     def fail() -> None:
         raise psycopg.OperationalError("down")

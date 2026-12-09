@@ -51,20 +51,22 @@ Analysis Room is a calm operate surface for retail learners: a dashboard, one as
 The locked product default is **Graphite Night** (quiet charcoal ground, soft sky primary). A sun/moon control in the signed-in sidebar switches to **Graphite Day**, the light counterpart of the same tokens. With no `localStorage` value, the app boots into Graphite Night. The same control sits on the logged-out frame so the theme can change before sign-in.
 
 **Key Characteristics:**
-- Routes: `/login` and `/register` are their own pages. `/` is the dashboard (asset list plus preview). `/assets/[symbol]` holds the brief, debate, paper trade, journal entries, and backtest, plus Journal, Paper account, and Help. Register and log in before those pages. Help stays open without a session, without the sidebar.
+- Routes: `/` is a landing page when signed out and the dashboard when signed in. `/login` and `/register` are their own pages. `/assets/[symbol]` holds the brief, debate, paper trade, journal entries, and backtest. Settings and Help are signed-in pages. A signed-out visit to Help, Settings, or any other app page opens log in. The landing page has no sidebar and no app navigation.
 - One UI sans (Figtree) for brand and product chrome
 - Semantic bullish / bearish inks only for opposing cases
 - shadcn/ui components; Motion for journey continuity and page entrance
 
 ## Information architecture
 
-The current app is a dashboard plus one asset page. Sign in with email and password on `/login` or `/register` before the dashboard, journal, paper account, or an asset page. Those auth pages use a narrow frame: the product name, a short “Simulation only.” line, Help, and the theme control. They do not show the sidebar or links to Dashboard, Journal, or Paper account. Help stays open without a session, in that same simple frame. After sign-in, navigation is a sidebar: Dashboard, Journal, Paper account, and Help. The signed-in email, log out, and the sun/moon control sit at the bottom of that sidebar. On a narrow screen the sidebar collapses into a left drawer opened from a compact header that keeps the product name. Graphite Night is the default when nothing is stored. Sun switches to Graphite Day. Moon switches back to Graphite Night.
+The current app is a landing page, a dashboard, and one asset page. Signed-out visitors at `/` see a short introduction, Log in, and Register. That page uses a simple frame: the product name, a short “Simulation only.” line, and the theme control. It does not show the sidebar, app navigation, or Help. `/login` and `/register` use the same frame, narrowed around the form. Sign in with email and password before the dashboard, journal, paper account, settings, help, or an asset page. `/help` opens log in when there is no session. After sign-in, navigation is a sidebar: Dashboard, Journal, Paper account, Settings, and Help. The signed-in email, log out, and the sun/moon control sit at the bottom of that sidebar. On a narrow screen the sidebar collapses into a left drawer opened from a compact header that keeps the product name. Graphite Night is the default when nothing is stored. Sun switches to Graphite Day. Moon switches back to Graphite Night.
 
-1. **Dashboard** (`/`) — asset list (add, remove, select) with a preview of the selected asset. The preview shows live price, 24-hour change, sentiment, and headlines for that asset. The 7-day line is a labeled sample. Other rows show the symbol, the latest journal recommendation, and any paper position.
-2. **Asset** (`/assets/[symbol]`) — brief (market, sentiment, news) as one fact strip, then the debate as the primary section, then paper trade, a quieter journal list, and a backtest comparison. Viewing the analysis does not place an order. A paper trade is a separate action.
-3. **Journal** (`/journal`) — past analyses and recommendations across assets.
-4. **Paper account** (`/account`) — virtual cash, open paper positions, and simulated executions.
-5. **Help** (`/help`) — what the app is, each page, and the suggested flow.
+1. **Landing** (`/`, signed out) — a short product introduction, then Log in and Register. No sidebar.
+2. **Dashboard** (`/`, signed in) — asset list (add, remove, select) with a preview of the selected asset. The preview shows live price, 24-hour change, sentiment, and headlines for that asset. The 7-day line is a labeled sample. Other rows show the symbol, the latest journal recommendation, and any paper position.
+3. **Asset** (`/assets/[symbol]`) — brief (market, sentiment, news, on-chain) as one fact strip, then the debate as the primary section, then paper trade, a quieter journal list, and a backtest comparison. A failed price, news, sentiment, on-chain, or debate stays an error in that section. Viewing the analysis does not place an order. A paper trade is a separate action.
+4. **Journal** (`/journal`) — past analyses and recommendations across assets.
+5. **Paper account** (`/account`) — virtual cash, open paper positions, and simulated executions.
+6. **Settings** (`/settings`) — the signed-in email, and a form for the current password plus a new one. Bring-your-own-key, language, and preferences are disabled placeholders marked not live. There is no forgot-password or reset-password flow.
+7. **Help** (`/help`) — what the app is, each page, and the suggested flow. Signed in only.
 
 Older addresses redirect. `/watchlist` opens `/`. `/brief`, `/analysis`, `/paper`, and `/backtest` open the selected asset, or `/` when none is selected. `/prototype` opens `/`. `/prototype/journal` opens `/journal`. `/prototype/account` opens `/account`. `/prototype/[symbol]` opens `/assets/[symbol]`.
 
@@ -107,7 +109,7 @@ Operate mode uses one family. Fixed rem scale; headings share Figtree with heavi
 
 ## Layout
 
-Signed-in shell: a full-height sidebar (`w-60`, sidebar tokens) and a content column capped at `max-w-5xl`. The product name stays at the top of the sidebar, with “Simulation only.” under it. Account email, log out, and the theme control sit at the bottom of the sidebar. Under ~768px the sidebar becomes a left sheet; a compact header shows the menu and the product name. Logged-out routes (`/login`, `/register`, and `/help` without a session) use a separate centered frame and do not render the sidebar. The sign-in card is the same shadcn Card, Input, Label, Button, and Alert, inside `max-w-md`. The dashboard symbol field is a short control (`w-32`), not a full-width bar. One Open action sits on the preview.
+Signed-in shell: a full-height sidebar (`w-60`, sidebar tokens) and a content column capped at `max-w-5xl`. The product name stays at the top of the sidebar, with “Simulation only.” under it. Account email, log out, and the theme control sit at the bottom of the sidebar. Under ~768px the sidebar becomes a left sheet; a compact header shows the menu and the product name. Logged-out routes (`/`, `/login`, and `/register`) use a separate frame and do not render the sidebar. The landing introduction sits in `max-w-xl` under the product name. The sign-in card is the same shadcn Card, Input, Label, Button, and Alert, inside `max-w-md`. The dashboard symbol field is a short control (`w-32`), not a full-width bar. One Open action sits on the preview. Settings keeps the password form inside `max-w-md`.
 
 ## Elevation & Depth
 
@@ -127,7 +129,7 @@ Library: Motion (`motion/react`).
 Built with shadcn/ui (Base UI primitives): Button, Card, Badge, Input, Label, Alert, Empty, Skeleton, Separator, Sheet, Tabs/Toggle where needed.
 
 ### Navigation
-Sidebar links mark the current page. They render only after sign-in. The email and a log-out button sit at the bottom of the sidebar, beside the color-mode control: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies it before first paint. Clearing storage returns to Graphite Night. `/login` and `/register` are separate pages. A logged-out visit to a signed-in route opens `/login`. A signed-in visit to an auth page opens the dashboard.
+Sidebar links mark the current page. They render only after sign-in: Dashboard, Journal, Paper account, Settings, and Help. The email and a log-out button sit at the bottom of the sidebar, beside the color-mode control: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies it before first paint. Clearing storage returns to Graphite Night. `/login` and `/register` are separate pages. A logged-out visit to a signed-in route, including `/help`, opens `/login`. A signed-in visit to an auth page opens the dashboard. There is no public Help link.
 
 ### Forms
 Label above input; destructive Alert for API errors; Empty for no assets.

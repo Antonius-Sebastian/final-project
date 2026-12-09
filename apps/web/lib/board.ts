@@ -71,6 +71,16 @@ export type HeadlineView = {
   href: string | null;
 };
 
+export type OnChainMetricView = {
+  label: string;
+  value: number;
+};
+
+export type OnChainView = {
+  metrics: OnChainMetricView[];
+  asOfLabel: string | null;
+};
+
 export type DebateTurnView = {
   role: string;
   kind: string;
@@ -149,6 +159,9 @@ export type AssetSnapshot = {
   headlines: HeadlineView[] | null;
   headlinesError: string | null;
   headlinesLoading: boolean;
+  onchain: OnChainView | null;
+  onchainError: string | null;
+  onchainLoading: boolean;
   recommendation: RecommendationView | null;
   recommendationError: string | null;
   recommendationLoading: boolean;
@@ -605,6 +618,25 @@ function seedSnapshot(seed: Seed): AssetSnapshot {
     })),
     headlinesError: null,
     headlinesLoading: false,
+    onchain: {
+      metrics: [
+        {
+          label: "Active addresses",
+          value: 1000 + (hashSymbol(seed.symbol) % 50000),
+        },
+        {
+          label: "Transactions",
+          value: 800 + (hashSymbol(seed.symbol) % 20000),
+        },
+        {
+          label: "Transfers",
+          value: 900 + (hashSymbol(seed.symbol) % 30000),
+        },
+      ],
+      asOfLabel: "9 Dec 2026, sample",
+    },
+    onchainError: null,
+    onchainLoading: false,
     recommendation,
     recommendationError: null,
     recommendationLoading: false,
@@ -830,6 +862,9 @@ function fromListed(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
     headlines: null,
     headlinesError: null,
     headlinesLoading: false,
+    onchain: null,
+    onchainError: null,
+    onchainLoading: false,
     recommendation: latest ? recommendationFromAnalysis(latest) : null,
     recommendationError: null,
     recommendationLoading: waitingOnJournal && !latest,
@@ -882,6 +917,18 @@ function fromWorkspace(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
         href: item.url,
       }))
     : null;
+  const onchain =
+    context && !context.onchain.error && context.onchain.metrics.length > 0
+      ? {
+          metrics: context.onchain.metrics.map((metric) => ({
+            label: metric.label,
+            value: metric.value,
+          })),
+          asOfLabel: context.onchain.as_of
+            ? new Date(context.onchain.as_of).toLocaleString()
+            : null,
+        }
+      : null;
   const analyses = analysesFor(slice, symbol);
   const latest = analyses[0] ?? null;
   const fills = slice.paperTrades
@@ -919,6 +966,11 @@ function fromWorkspace(symbol: string, slice: WorkspaceSlice): AssetSnapshot {
     headlines,
     headlinesError: context ? context.news.error : slice.contextError || null,
     headlinesLoading: !context && slice.contextPending,
+    onchain,
+    onchainError: context
+      ? context.onchain.error
+      : slice.contextError || null,
+    onchainLoading: !context && slice.contextPending,
     recommendation: recommendationSource
       ? recommendationFromAnalysis(recommendationSource)
       : null,

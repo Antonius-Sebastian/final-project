@@ -113,17 +113,22 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
     setMarketPending(true);
-    const response = await fetchApi("/api/market/selected");
-    if (!response.ok) {
+    try {
+      const response = await fetchApi("/api/market/selected");
+      if (!response.ok) {
+        setMarket(null);
+        setMarketError(await errorDetail(response, "Could not load the price."));
+        return;
+      }
+      const body = (await response.json()) as MarketQuote;
+      setMarket(body);
+      setMarketError("");
+    } catch {
       setMarket(null);
-      setMarketError(await errorDetail(response, "Could not load market data."));
+      setMarketError("Price is unavailable.");
+    } finally {
       setMarketPending(false);
-      return;
     }
-    const body = (await response.json()) as MarketQuote;
-    setMarket(body);
-    setMarketError("");
-    setMarketPending(false);
   }, [fetchApi]);
 
   const refreshContext = useCallback(async (selectedAsset: Asset | undefined) => {
@@ -134,17 +139,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
     setContextPending(true);
-    const response = await fetchApi("/api/context/selected");
-    if (!response.ok) {
+    try {
+      const response = await fetchApi("/api/context/selected");
+      if (!response.ok) {
+        setContext(null);
+        setContextError(
+          await errorDetail(
+            response,
+            "Could not load news, sentiment, or on-chain data.",
+          ),
+        );
+        return;
+      }
+      const body = (await response.json()) as SelectedContext;
+      setContext(body);
+      setContextError("");
+    } catch {
       setContext(null);
-      setContextError(await errorDetail(response, "Could not load asset context."));
+      setContextError("News, sentiment, and on-chain data are unavailable.");
+    } finally {
       setContextPending(false);
-      return;
     }
-    const body = (await response.json()) as SelectedContext;
-    setContext(body);
-    setContextError("");
-    setContextPending(false);
   }, [fetchApi]);
 
   const refreshAnalysis = useCallback(async (selectedAsset: Asset | undefined) => {
@@ -153,40 +168,48 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setAnalysisError("");
       return;
     }
-    const response = await fetchApi("/api/analysis/selected");
-    if (response.status === 404) {
-      setAnalysis(null);
+    try {
+      const response = await fetchApi("/api/analysis/selected");
+      if (response.status === 404) {
+        setAnalysis(null);
+        setAnalysisError("");
+        return;
+      }
+      if (!response.ok) {
+        setAnalysis(null);
+        setAnalysisError(await errorDetail(response, "Could not load the analysis."));
+        return;
+      }
+      const body = (await response.json()) as Analysis;
+      setAnalysis(body);
       setAnalysisError("");
-      return;
+    } catch {
+      setAnalysisError("Could not load the analysis.");
     }
-    if (!response.ok) {
-      setAnalysis(null);
-      setAnalysisError(await errorDetail(response, "Could not load the analysis."));
-      return;
-    }
-    const body = (await response.json()) as Analysis;
-    setAnalysis(body);
-    setAnalysisError("");
   }, [fetchApi]);
 
   const refreshJournal = useCallback(async () => {
     setJournalPending(true);
-    const response = await fetchApi("/api/journal");
-    if (!response.ok) {
-      setJournalError(await errorDetail(response, "Could not load the journal."));
+    try {
+      const response = await fetchApi("/api/journal");
+      if (!response.ok) {
+        setJournalError(await errorDetail(response, "Could not load the journal."));
+        return;
+      }
+      const body = (await response.json()) as {
+        analyses: Analysis[];
+        cash_usd: number;
+        paper_trades: PaperTrade[];
+      };
+      setJournalAnalyses(body.analyses);
+      setPaperCash(body.cash_usd);
+      setPaperTrades(body.paper_trades);
+      setJournalError("");
+    } catch {
+      setJournalError("Could not load the journal.");
+    } finally {
       setJournalPending(false);
-      return;
     }
-    const body = (await response.json()) as {
-      analyses: Analysis[];
-      cash_usd: number;
-      paper_trades: PaperTrade[];
-    };
-    setJournalAnalyses(body.analyses);
-    setPaperCash(body.cash_usd);
-    setPaperTrades(body.paper_trades);
-    setJournalError("");
-    setJournalPending(false);
   }, [fetchApi]);
 
   const refreshBacktest = useCallback(async (selectedAsset: Asset | undefined) => {
@@ -200,23 +223,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       current?.symbol === selectedAsset.symbol ? current : null,
     );
     setBacktestLoading(true);
-    const response = await fetchApi("/api/backtests/selected");
-    if (response.status === 404) {
-      setBacktest(null);
+    try {
+      const response = await fetchApi("/api/backtests/selected");
+      if (response.status === 404) {
+        setBacktest(null);
+        setBacktestError("");
+        return;
+      }
+      if (!response.ok) {
+        setBacktest(null);
+        setBacktestError(await errorDetail(response, "Could not load the backtest."));
+        return;
+      }
+      const body = (await response.json()) as BacktestRun;
+      setBacktest(body);
       setBacktestError("");
+    } catch {
+      setBacktestError("Could not load the backtest.");
+    } finally {
       setBacktestLoading(false);
-      return;
     }
-    if (!response.ok) {
-      setBacktest(null);
-      setBacktestError(await errorDetail(response, "Could not load the backtest."));
-      setBacktestLoading(false);
-      return;
-    }
-    const body = (await response.json()) as BacktestRun;
-    setBacktest(body);
-    setBacktestError("");
-    setBacktestLoading(false);
   }, [fetchApi]);
 
   const applyList = useCallback(
@@ -314,16 +340,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setAnalysisError("");
     setLatestPaperTrade(null);
     setPaperError("");
-    const response = await fetchApi("/api/analysis/selected", { method: "POST" });
-    if (!response.ok) {
-      setAnalysisError(await errorDetail(response, "Could not run the debate."));
+    let saved = false;
+    try {
+      const response = await fetchApi("/api/analysis/selected", { method: "POST" });
+      if (!response.ok) {
+        setAnalysisError(await errorDetail(response, "Could not run the debate."));
+        return;
+      }
+      const body = (await response.json()) as Analysis;
+      setAnalysis(body);
+      setAnalysisError("");
+      saved = true;
+    } catch {
+      setAnalysisError("The debate service is unavailable.");
+    } finally {
       setAnalysisPending(false);
-      return;
     }
-    const body = (await response.json()) as Analysis;
-    setAnalysis(body);
-    setAnalysisPending(false);
-    await refreshJournal();
+    if (saved) {
+      await refreshJournal();
+    }
   }, [assets, refreshJournal, fetchApi]);
 
   const runPaperTrade = useCallback(async () => {

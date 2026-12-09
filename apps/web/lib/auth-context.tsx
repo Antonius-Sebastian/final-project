@@ -20,6 +20,7 @@ type AuthValue = {
   ready: boolean;
   register: (email: string, password: string) => Promise<string>;
   login: (email: string, password: string) => Promise<string>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<string>;
   logout: () => Promise<void>;
   noteSignedOut: () => void;
 };
@@ -129,6 +130,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result.error;
   }, []);
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      let response: Response;
+      try {
+        response = await fetch("/api/auth/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword,
+          }),
+        });
+      } catch {
+        return "The account service is unavailable.";
+      }
+      if (response.status === 401) {
+        let body: unknown = null;
+        try {
+          body = await response.json();
+        } catch {
+          body = null;
+        }
+        const message = errorMessage(body, "Could not change the password.");
+        if (message === "Sign in to continue.") {
+          setUser(null);
+        }
+        return message;
+      }
+      if (!response.ok) {
+        let body: unknown = null;
+        try {
+          body = await response.json();
+        } catch {
+          body = null;
+        }
+        return errorMessage(body, "Could not change the password.");
+      }
+      return "";
+    },
+    [],
+  );
+
   const logout = useCallback(async () => {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
@@ -145,8 +188,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ user, ready, register, login, logout, noteSignedOut }),
-    [user, ready, register, login, logout, noteSignedOut],
+    () => ({       user, ready, register, login, changePassword, logout, noteSignedOut }),
+    [user, ready, register, login, changePassword, logout, noteSignedOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

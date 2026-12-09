@@ -289,6 +289,52 @@ def login(body: Credentials, response: Response) -> UserOut:
     return user
 
 
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.post("/auth/password", status_code=204)
+def change_password(body: PasswordChange, user_id: UserId) -> None:
+    current = body.current_password
+    new = body.new_password
+    if len(new) < 8 or len(new) > 128:
+        raise HTTPException(
+            status_code=400,
+            detail="Use a password of 8 to 128 characters.",
+        )
+    try:
+        with connect() as conn:
+            row = conn.execute(
+                "SELECT password_hash FROM app_user WHERE id = %s",
+                (user_id,),
+            ).fetchone()
+            stored = str(row["password_hash"]) if row is not None else None
+            if (
+                row is None
+                or len(current) > 128
+                or not verify_password(current, stored)
+            ):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Current password is incorrect.",
+                )
+            if current == new:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Choose a new password that differs from the current one.",
+                )
+            conn.execute(
+                "UPDATE app_user SET password_hash = %s WHERE id = %s",
+                (hash_password(new), user_id),
+            )
+            conn.commit()
+    except HTTPException:
+        raise
+    except psycopg.OperationalError:
+        raise _store_unavailable() from None
+
+
 @router.post("/auth/logout", status_code=204)
 def logout(request: Request, response: Response) -> None:
     token = request.cookies.get(COOKIE_NAME)

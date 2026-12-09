@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { PageFrame } from "@/components/page-frame";
-import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,7 +17,7 @@ import {
 const FLOW = [
   "Register or log in. Your watchlist, journal, and paper account stay on that login.",
   "Add an asset on the dashboard. Choosing it loads the live price, sentiment, and headlines in the preview.",
-  "Open the full detail page for that asset.",
+  "Open the asset page for the brief, including on-chain activity, then the debate.",
   "Run the four-agent debate: bullish, bearish, trader, then risk-management.",
   "Record a paper trade if you want a simulated execution of the recommendation.",
   "Review the journal and the paper account.",
@@ -36,7 +35,7 @@ const PAGES: { href: string | null; label: string; summary: string }[] = [
     href: null,
     label: "Asset detail",
     summary:
-      "Open an asset from the dashboard. The page holds the brief, the debate, the paper trade, journal entries for that asset, and the backtest. The address is /assets/ followed by the symbol.",
+      "Open an asset from the dashboard. The page holds the brief (price, sentiment, news, and on-chain), the debate, the paper trade, journal entries for that asset, and the backtest. The address is /assets/ followed by the symbol. A failed price, news, sentiment, on-chain, or debate stays in that section.",
   },
   {
     href: "/journal",
@@ -48,6 +47,12 @@ const PAGES: { href: string | null; label: string; summary: string }[] = [
     label: "Paper account",
     summary:
       "Virtual cash, open paper positions, and simulated executions. Nothing here places a live order.",
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    summary:
+      "The email on this login, and a form to change the password. Bring-your-own-key, language, and preferences are marked not live.",
   },
   {
     href: "/help",
@@ -75,22 +80,14 @@ function Settle({ index, children }: { index: number; children: ReactNode }) {
 }
 
 export function HelpSection() {
-  const { user } = useAuth();
-
   return (
     <PageFrame
       title="Help"
       description="Paper trading only. This is decision support and education, not financial advice."
       action={
-        user ? (
-          <Button nativeButton={false} render={<Link href="/" />}>
-            Open the dashboard
-          </Button>
-        ) : (
-          <Button nativeButton={false} render={<Link href="/login" />}>
-            Log in
-          </Button>
-        )
+        <Button nativeButton={false} render={<Link href="/" />}>
+          Open the dashboard
+        </Button>
       }
     >
       <div className="flex flex-col gap-4">
@@ -118,8 +115,8 @@ export function HelpSection() {
             <CardHeader>
               <CardTitle>Suggested flow</CardTitle>
               <CardDescription>
-                Follow one asset in this order. After you log in, Dashboard,
-                Journal, Paper account, and Help stay in the sidebar.
+                Follow one asset in this order. Dashboard, Journal, Paper
+                account, Settings, and Help stay in the sidebar.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -150,7 +147,7 @@ export function HelpSection() {
               <ul className="flex flex-col gap-3">
                 {PAGES.map((page) => (
                   <li key={page.label} className="text-sm">
-                    {page.href && user ? (
+                    {page.href ? (
                       <Link
                         href={page.href}
                         className="font-medium text-foreground no-underline transition-colors duration-150 hover:text-primary"

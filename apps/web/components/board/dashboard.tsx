@@ -297,7 +297,14 @@ function Preview({ snapshot }: { snapshot: AssetSnapshot }) {
                 </p>
               </>
             ) : (
-              <p className="text-xs text-muted-foreground">
+              <p
+                className={cn(
+                  "text-xs",
+                  snapshot.sentimentError
+                    ? "text-destructive"
+                    : "text-muted-foreground",
+                )}
+              >
                 {snapshot.sentimentLoading
                   ? "Loading sentiment…"
                   : (snapshot.sentimentError ?? "No sentiment yet")}

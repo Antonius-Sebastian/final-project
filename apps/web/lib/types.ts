@@ -18,6 +18,11 @@ export type NewsItem = {
   published_at: string | null;
 };
 
+export type OnChainMetric = {
+  label: string;
+  value: number;
+};
+
 export type SelectedContext = {
   symbol: string;
   news: {
@@ -27,6 +32,11 @@ export type SelectedContext = {
   sentiment: {
     votes_up_percent: number | null;
     votes_down_percent: number | null;
+    as_of: string | null;
+    error: string | null;
+  };
+  onchain: {
+    metrics: OnChainMetric[];
     as_of: string | null;
     error: string | null;
   };

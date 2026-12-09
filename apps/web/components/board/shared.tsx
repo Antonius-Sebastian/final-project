@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatChange,
+  formatCount,
   formatPercent,
   formatSharpe,
   formatUsd,
@@ -200,7 +201,7 @@ function QuoteFigure({ snapshot, align }: { snapshot: AssetSnapshot; align: "sta
     );
   }
   if (snapshot.quoteError) {
-    return <p className="text-sm text-destructive">Price unavailable</p>;
+    return <p className="max-w-xs text-sm text-destructive">{snapshot.quoteError}</p>;
   }
   if (!snapshot.quote) {
     return <p className="text-sm text-muted-foreground">No price yet</p>;
@@ -438,6 +439,41 @@ export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
         </div>
         <HeadlineList snapshot={snapshot} />
       </div>
+      <div className="flex flex-col gap-3 border-t border-border p-4">
+        <div>
+          <h3 className="font-heading text-sm font-semibold">On-chain</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Daily activity for {snapshot.symbol}. Coin Metrics community data.
+          </p>
+        </div>
+        {snapshot.onchainError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{snapshot.onchainError}</AlertDescription>
+          </Alert>
+        ) : snapshot.onchainLoading ? (
+          <Skeleton className="h-16 w-full" />
+        ) : snapshot.onchain ? (
+          <>
+            <dl className="grid gap-4 sm:grid-cols-3">
+              {snapshot.onchain.metrics.map((metric) => (
+                <div key={metric.label} className="flex flex-col gap-1">
+                  <dt className="text-xs text-muted-foreground">{metric.label}</dt>
+                  <dd className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
+                    {formatCount(metric.value)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {snapshot.onchain.asOfLabel ? (
+              <p className="text-xs text-muted-foreground">
+                As of {snapshot.onchain.asOfLabel}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">No on-chain data yet.</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -518,7 +554,9 @@ export function AnalysisPanel({
           <Skeleton className="h-20 w-full" />
         </div>
       ) : null}
-      {!snapshot.recommendation && !snapshot.recommendationLoading ? (
+      {!snapshot.recommendation &&
+      !snapshot.recommendationLoading &&
+      !snapshot.recommendationError ? (
         <p className="text-sm text-muted-foreground">
           No debate yet for {snapshot.symbol}. Run the debate to see the
           recommendation and transcript.
