@@ -4,7 +4,6 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   BookOpenIcon,
   CircleHelpIcon,
-  FileTextIcon,
   LayoutDashboardIcon,
   PanelLeftCloseIcon,
   PanelLeftIcon,
@@ -39,7 +38,6 @@ import { cn } from "@/lib/utils";
 const NAV: {
   href: string;
   label: MessageKey;
-  tour: string;
   icon: LucideIcon;
   group: "work" | "you" | "learn" | "admin";
   current: (pathname: string) => boolean;
@@ -48,7 +46,6 @@ const NAV: {
   {
     href: "/",
     label: "shell.dashboard",
-    tour: "dashboard",
     icon: LayoutDashboardIcon,
     group: "work",
     current: (pathname) => pathname === "/" || pathname.startsWith("/assets"),
@@ -56,7 +53,6 @@ const NAV: {
   {
     href: "/journal",
     label: "shell.journal",
-    tour: "journal",
     icon: BookOpenIcon,
     group: "work",
     current: (pathname) => pathname.startsWith("/journal"),
@@ -64,7 +60,6 @@ const NAV: {
   {
     href: "/account",
     label: "shell.account",
-    tour: "account",
     icon: WalletIcon,
     group: "work",
     current: (pathname) => pathname.startsWith("/account"),
@@ -72,7 +67,6 @@ const NAV: {
   {
     href: "/settings",
     label: "shell.settings",
-    tour: "settings",
     icon: SettingsIcon,
     group: "you",
     current: (pathname) => pathname.startsWith("/settings"),
@@ -80,23 +74,13 @@ const NAV: {
   {
     href: "/help",
     label: "shell.help",
-    tour: "help",
     icon: CircleHelpIcon,
     group: "learn",
     current: (pathname) => pathname === "/help",
   },
   {
-    href: "/docs",
-    label: "shell.docs",
-    tour: "docs",
-    icon: FileTextIcon,
-    group: "learn",
-    current: (pathname) => pathname.startsWith("/docs"),
-  },
-  {
     href: "/admin",
     label: "shell.admin",
-    tour: "admin",
     icon: ShieldIcon,
     group: "admin",
     admin: true,
@@ -104,7 +88,7 @@ const NAV: {
   },
 ];
 
-const AUTH_ROUTES = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
+const AUTH_ROUTES = new Set(["/login", "/register"]);
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -129,7 +113,7 @@ function ShellBody({ children }: { children: ReactNode }) {
     if (ready && user) {
       return <Replace href="/" />;
     }
-    return <PublicFrame narrow>{children}</PublicFrame>;
+    return <PublicFrame auth>{children}</PublicFrame>;
   }
 
   if (!ready) {
@@ -171,24 +155,28 @@ function PublicFrame({
   children,
   narrow = false,
   wide = false,
+  auth = false,
 }: {
   children: ReactNode;
   narrow?: boolean;
   wide?: boolean;
+  auth?: boolean;
 }) {
   return (
     <div className="relative min-h-svh">
       <div
         className={cn(
           "mx-auto flex w-full flex-col px-4 py-8 md:px-6 md:py-12",
-          narrow
-            ? "min-h-svh max-w-md justify-center gap-8"
-            : wide
-              ? "max-w-6xl gap-12"
-              : "max-w-3xl gap-14",
+          auth
+            ? "max-w-5xl gap-10"
+            : narrow
+              ? "min-h-svh max-w-md justify-center gap-8"
+              : wide
+                ? "max-w-6xl gap-12"
+                : "max-w-3xl gap-14",
         )}
       >
-        <header className="flex items-center justify-between gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <Link
               href="/"
@@ -200,8 +188,8 @@ function PublicFrame({
               <SimulationLine />
             </p>
           </div>
-          <div className="flex items-end gap-2">
-            <LanguageSelect id="public-language" compact />
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSelect id="public-language" />
             <ColorModeToggle />
           </div>
         </header>
@@ -254,7 +242,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
         </aside>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background px-4 py-3">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
           <Button
             type="button"
             variant="outline"
@@ -286,7 +274,8 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
           >
             Analysis Room
           </Link>
-          <div className="ml-auto flex min-w-0 items-center gap-2">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+            <LanguageSelect id="header-language" />
             <AccountControls onError={setLogoutError} />
           </div>
         </header>
@@ -329,11 +318,8 @@ function AccountControls({ onError }: { onError: (message: string) => void }) {
 
   return (
     <>
-      <p
-        className="hidden max-w-40 truncate text-xs text-muted-foreground sm:block"
-        title={user.email}
-      >
-        {user.username || user.email}
+      <p className="max-w-56 truncate text-xs text-muted-foreground" title={user.email}>
+        {user.email}
       </p>
       <Button
         type="button"
@@ -403,7 +389,6 @@ function AppNav({
                   <li key={item.href} className="relative">
                     <Link
                       href={item.href}
-                      data-tour={item.tour}
                       aria-current={active ? "page" : undefined}
                       onClick={onNavigate}
                       className={cn(

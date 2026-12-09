@@ -21,7 +21,6 @@ from api.security import (
     new_recovery_codes,
     normalize_language,
     normalize_recovery_code,
-    normalize_username,
     otpauth_url,
     password_problem,
     random_totp_secret,
@@ -32,27 +31,24 @@ router = APIRouter(tags=["auth"])
 
 COOKIE_NAME = "session"
 SESSION_SECONDS = 14 * 24 * 60 * 60
-RESET_SECONDS = 30 * 60
 CHALLENGE_SECONDS = 5 * 60
 _SCRYPT_N = 2**14
 _SCRYPT_R = 8
 _SCRYPT_P = 1
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-_USER_COLUMNS = "id, email, username, language, is_superuser, totp_enabled, llm_api_key"
+_USER_COLUMNS = "id, email, language, is_superuser, totp_enabled, llm_api_key"
 _dummy_hash: str | None = None
 
 
 class Credentials(BaseModel):
     email: str
     password: str
-    username: str | None = None
     language: str | None = None
 
 
 class UserOut(BaseModel):
     id: int
     email: str
-    username: str | None = None
     language: str = "en"
     is_superuser: bool = False
     totp_enabled: bool = False
@@ -71,27 +67,11 @@ class PasswordChange(BaseModel):
 
 
 class ProfilePatch(BaseModel):
-    username: str | None = None
     language: str | None = None
 
 
 class ByokBody(BaseModel):
     api_key: str
-
-
-class ForgotBody(BaseModel):
-    email: str
-
-
-class ForgotOut(BaseModel):
-    accepted: bool = True
-    reset_code: str | None = None
-
-
-class ResetBody(BaseModel):
-    email: str
-    reset_code: str
-    new_password: str
 
 
 class TotpSetupOut(BaseModel):
@@ -195,11 +175,6 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _reveal_reset_code() -> bool:
-    raw = os.environ.get("PASSWORD_RESET_REVEAL", "true").strip().lower()
-    return raw not in {"0", "false", "no"}
-
-
 def _client_host(request: Request) -> str:
     if request.client is None or not request.client.host:
         return "local"
@@ -274,11 +249,9 @@ def _byok_allowed(conn: psycopg.Connection) -> bool:
 def _user_out(row: dict, *, byok_allowed: bool) -> UserOut:
     key = row.get("llm_api_key")
     stored = key if isinstance(key, str) else None
-    username = row.get("username")
     return UserOut(
         id=int(row["id"]),
         email=str(row["email"]),
-        username=str(username) if isinstance(username, str) and username else None,
         language=str(row.get("language") or "en"),
         is_superuser=bool(row.get("is_superuser")),
         totp_enabled=bool(row.get("totp_enabled")),
@@ -354,10 +327,7 @@ def _store_unavailable() -> HTTPException:
     )
 
 
-def _duplicate_message(exc: psycopg.errors.UniqueViolation) -> str:
-    name = exc.diag.constraint_name or ""
-    if "username" in name:
-        return "That username is already taken."
+def _duplicate_message(_exc: psycopg.errors.UniqueViolation) -> str:
     return "An account with that email already exists."
 
 
@@ -366,7 +336,6 @@ def register(body: Credentials, request: Request, response: Response) -> UserOut
     _limit(request, "register")
     email = _normalized_email(body.email)
     password = _require_password(body.password)
-    username = normalize_username(body.username)
     language = normalize_language(body.language)
     password_hash = hash_password(password)
     duplicate_detail: str | None = None
@@ -377,12 +346,12 @@ def register(body: Credentials, request: Request, response: Response) -> UserOut
             try:
                 row = conn.execute(
                     """
-                    INSERT INTO app_user (email, password_hash, username, language)
-                    VALUES (%s, %s, %s, %s)
-                    RETURNING id, email, username, language, is_superuser,
+                    INSERT INTO app_user (email, password_hash, language)
+                    VALUES (%s, %s, %s)
+                    RETURNING id, email, language, is_superuser,
                               totp_enabled, llm_api_key
                     """,
-                    (email, password_hash, username, language),
+                    (email, password_hash, language),
                 ).fetchone()
             except psycopg.errors.UniqueViolation as exc:
                 conn.rollback()
@@ -588,37 +557,21 @@ def change_password(body: PasswordChange, user_id: UserId) -> None:
 @router.patch("/auth/profile")
 def update_profile(body: ProfilePatch, user_id: UserId) -> UserOut:
     fields = body.model_fields_set
-    if not fields:
+    if "language" not in fields:
         raise HTTPException(status_code=400, detail="Nothing to update.")
-    username_set = "username" in fields
-    language_set = "language" in fields
-    username = (
-        normalize_username(body.username, allow_clear=True) if username_set else None
-    )
-    language = normalize_language(body.language) if language_set else None
+    language = normalize_language(body.language)
     try:
         with connect() as conn:
-            if username_set:
-                conn.execute(
-                    "UPDATE app_user SET username = %s WHERE id = %s",
-                    (username, user_id),
-                )
-            if language_set and language is not None:
-                conn.execute(
-                    "UPDATE app_user SET language = %s WHERE id = %s",
-                    (language, user_id),
-                )
+            conn.execute(
+                "UPDATE app_user SET language = %s WHERE id = %s",
+                (language, user_id),
+            )
             row = _load_user(conn, user_id)
             if row is None:
                 raise HTTPException(status_code=401, detail="Sign in to continue.")
             allowed = _byok_allowed(conn)
             conn.commit()
             return _user_out(row, byok_allowed=allowed)
-    except psycopg.errors.UniqueViolation:
-        raise HTTPException(
-            status_code=409,
-            detail="That username is already taken.",
-        ) from None
     except psycopg.OperationalError:
         raise _store_unavailable() from None
 
@@ -664,94 +617,6 @@ def clear_byok(user_id: UserId) -> None:
                 (user_id,),
             )
             conn.commit()
-    except psycopg.OperationalError:
-        raise _store_unavailable() from None
-
-
-@router.post("/auth/forgot-password")
-def forgot_password(body: ForgotBody, request: Request) -> ForgotOut:
-    _limit(request, "forgot")
-    email = _normalized_email(body.email)
-    code = secrets.token_urlsafe(18)
-    digest = _token_hash(code)
-    issued = False
-    try:
-        with connect() as conn:
-            row = conn.execute(
-                "SELECT id FROM app_user WHERE email = %s",
-                (email,),
-            ).fetchone()
-            if row is not None:
-                conn.execute(
-                    """
-                    UPDATE password_reset
-                    SET used_at = now()
-                    WHERE user_id = %s AND used_at IS NULL
-                    """,
-                    (row["id"],),
-                )
-                conn.execute(
-                    """
-                    INSERT INTO password_reset (user_id, token_hash, expires_at)
-                    VALUES (%s, %s, now() + make_interval(secs => %s))
-                    """,
-                    (row["id"], digest, RESET_SECONDS),
-                )
-                issued = True
-            conn.commit()
-    except psycopg.OperationalError:
-        raise _store_unavailable() from None
-    shown = code if issued and _reveal_reset_code() else None
-    return ForgotOut(accepted=True, reset_code=shown)
-
-
-@router.post("/auth/reset-password", status_code=204)
-def reset_password(body: ResetBody, request: Request) -> None:
-    _limit(request, "reset")
-    email = _normalized_email(body.email)
-    new = _require_password(body.new_password)
-    code = body.reset_code.strip()
-    if not code or len(code) > 200:
-        raise HTTPException(status_code=401, detail="That reset code is not valid.")
-    try:
-        with connect() as conn:
-            row = conn.execute(
-                "SELECT id, password_hash FROM app_user WHERE email = %s",
-                (email,),
-            ).fetchone()
-            reset = None
-            if row is not None:
-                reset = conn.execute(
-                    """
-                    SELECT id
-                    FROM password_reset
-                    WHERE user_id = %s
-                      AND token_hash = %s
-                      AND used_at IS NULL
-                      AND expires_at > now()
-                    """,
-                    (row["id"], _token_hash(code)),
-                ).fetchone()
-            if row is None or reset is None:
-                raise HTTPException(
-                    status_code=401,
-                    detail="That reset code is not valid.",
-                )
-            conn.execute(
-                "UPDATE app_user SET password_hash = %s WHERE id = %s",
-                (hash_password(new), row["id"]),
-            )
-            conn.execute(
-                "UPDATE password_reset SET used_at = now() WHERE id = %s",
-                (reset["id"],),
-            )
-            conn.execute(
-                "DELETE FROM user_session WHERE user_id = %s",
-                (row["id"],),
-            )
-            conn.commit()
-    except HTTPException:
-        raise
     except psycopg.OperationalError:
         raise _store_unavailable() from None
 

@@ -1,5 +1,5 @@
-import { DocsSection } from "@/components/sections/docs-section";
+import { redirect } from "next/navigation";
 
 export default function DocsPage() {
-  return <DocsSection />;
+  redirect("/help");
 }

@@ -10,7 +10,7 @@ related_targets: []
 Mode: Operate
 Audience: the signed-in person managing this account
 Job: see the email, change the password with the current one, and see what is not live yet
-Constraints: signed in only; no forgot-password or reset flow; BYOK, language, and preferences are placeholders; Graphite Night; existing sidebar
+Constraints: signed in only; no public password reset; language, password, bring-your-own-key when allowed, and authenticator QR setup are live; Graphite Night; existing sidebar
 
 ## Direction contract
 

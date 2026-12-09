@@ -16,7 +16,6 @@ import type { Language } from "@/lib/messages";
 export type SessionUser = {
   id: number;
   email: string;
-  username: string | null;
   language: Language;
   is_superuser: boolean;
   totp_enabled: boolean;
@@ -30,7 +29,7 @@ type AuthValue = {
   register: (
     email: string,
     password: string,
-    extras?: { username?: string; language?: Language },
+    extras?: { language?: Language },
   ) => Promise<string>;
   login: (email: string, password: string) => Promise<{ error: string; challenge: string }>;
   completeTotp: (challenge: string, code: string) => Promise<string>;
@@ -80,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (
       email: string,
       password: string,
-      extras?: { username?: string; language?: Language },
+      extras?: { language?: Language },
     ) => {
       let response: Response;
       try {
@@ -90,7 +89,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({
             email,
             password,
-            username: extras?.username || null,
             language: extras?.language,
           }),
         });

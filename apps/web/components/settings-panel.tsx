@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { LanguageSelect } from "@/components/language-select";
 import { PageFrame } from "@/components/page-frame";
+import { QrCode } from "@/components/qr-code";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,22 +18,13 @@ export function SettingsScreen() {
   const { t } = useI18n();
 
   return (
-    <PageFrame
-      title={t("settings.title")}
-      description={t("settings.description")}
-      action={
-        <Button nativeButton={false} variant="outline" render={<Link href="/" />}>
-          {t("settings.dashboard")}
-        </Button>
-      }
-    >
+    <PageFrame title={t("settings.title")} description={t("settings.description")}>
       <section className="flex flex-col gap-2" aria-labelledby="email-heading">
         <h2 id="email-heading" className="font-heading text-lg font-semibold">
           {t("settings.email")}
         </h2>
         <p className="text-base text-foreground">{user?.email ?? "—"}</p>
       </section>
-      <UsernameForm user={user} onUser={replaceUser} />
       <section className="flex max-w-md flex-col gap-2" aria-labelledby="language-heading">
         <h2 id="language-heading" className="font-heading text-lg font-semibold">
           {t("settings.language")}
@@ -41,85 +32,12 @@ export function SettingsScreen() {
         <p id="language-note" className="text-sm text-muted-foreground">
           {t("settings.languageHint")}
         </p>
-        <LanguageSelect />
+        <LanguageSelect labelledBy="language-heading" />
       </section>
       <PasswordForm changePassword={changePassword} />
       <ByokForm user={user} onUser={replaceUser} />
       <TotpForm user={user} onUser={replaceUser} />
     </PageFrame>
-  );
-}
-
-function UsernameForm({
-  user,
-  onUser,
-}: {
-  user: SessionUser | null;
-  onUser: (next: SessionUser | null) => void;
-}) {
-  const { t } = useI18n();
-  const [username, setUsername] = useState(user?.username ?? "");
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [pending, setPending] = useState(false);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError("");
-    setSaved(false);
-    try {
-      const response = await fetch("/api/auth/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username }),
-      });
-      if (!response.ok) {
-        setError(await readApiError(response, t("errors.profile")));
-        setPending(false);
-        return;
-      }
-      onUser((await response.json()) as SessionUser);
-      setSaved(true);
-    } catch {
-      setError(t("errors.unreachable"));
-    }
-    setPending(false);
-  }
-
-  return (
-    <section className="flex max-w-md flex-col gap-4" aria-labelledby="username-heading">
-      <div className="flex flex-col gap-1">
-        <h2 id="username-heading" className="font-heading text-lg font-semibold">
-          {t("settings.username")}
-        </h2>
-        <p className="text-sm text-muted-foreground">{t("settings.usernameHint")}</p>
-      </div>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-        <Input
-          id="username"
-          minLength={3}
-          maxLength={32}
-          value={username}
-          disabled={pending}
-          onChange={(event) => setUsername(event.target.value)}
-          aria-labelledby="username-heading"
-        />
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-        {saved ? (
-          <p className="text-sm" role="status">
-            {t("settings.usernameSaved")}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={pending} className="self-start">
-          {pending ? t("settings.changing") : t("settings.saveUsername")}
-        </Button>
-      </form>
-    </section>
   );
 }
 
@@ -265,6 +183,10 @@ function ByokForm({
     setPending(false);
   }
 
+  if (!allowed) {
+    return null;
+  }
+
   return (
     <section className="flex max-w-md flex-col gap-4" aria-labelledby="byok-heading">
       <div className="flex flex-col gap-1">
@@ -276,8 +198,7 @@ function ByokForm({
           <p className="text-sm text-foreground">····{user.byok_last4}</p>
         ) : null}
       </div>
-      {allowed ? (
-        <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
           <div className="flex flex-col gap-2">
             <Label htmlFor="byok">{t("settings.byokLabel")}</Label>
             <Input
@@ -307,10 +228,7 @@ function ByokForm({
               {t("settings.byokClear")}
             </Button>
           </div>
-        </form>
-      ) : (
-        <p className="text-sm text-muted-foreground">{t("settings.byokOff")}</p>
-      )}
+      </form>
     </section>
   );
 }
@@ -325,6 +243,7 @@ function TotpForm({
   const { t } = useI18n();
   const [secret, setSecret] = useState("");
   const [otpauth, setOtpauth] = useState("");
+  const [copied, setCopied] = useState(false);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [recovery, setRecovery] = useState<string[]>([]);
@@ -346,6 +265,7 @@ function TotpForm({
       const body = (await response.json()) as { secret: string; otpauth_url: string };
       setSecret(body.secret);
       setOtpauth(body.otpauth_url);
+      setCopied(false);
     } catch {
       setError(t("errors.unreachable"));
     }
@@ -462,15 +382,29 @@ function TotpForm({
           <Button type="button" variant="outline" disabled={pending} className="self-start" onClick={() => void start()}>
             {t("settings.totpStart")}
           </Button>
-          {secret ? (
+          {secret && otpauth ? (
             <form className="flex flex-col gap-4" onSubmit={confirm}>
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium">{t("settings.totpSecret")}</p>
-                <p className="text-sm break-all">{secret}</p>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-muted-foreground">{t("settings.totpScan")}</p>
+                <QrCode text={otpauth} label={t("settings.totpScan")} />
               </div>
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium">{t("settings.totpUri")}</p>
-                <p className="text-sm break-all text-muted-foreground">{otpauth}</p>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium">{t("settings.totpSecret")}</p>
+                <p className="text-sm text-muted-foreground">{t("settings.totpSecretHint")}</p>
+                <p className="text-sm break-all">{secret}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(secret).then(
+                      () => setCopied(true),
+                      () => setCopied(false),
+                    );
+                  }}
+                >
+                  {copied ? t("settings.totpCopied") : t("settings.totpCopy")}
+                </Button>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="totp-code">{t("settings.totpCode")}</Label>

@@ -12,8 +12,10 @@ import {
   formatChange,
   formatCount,
   formatPercent,
+  formatQuantity,
   formatSharpe,
   formatUsd,
+  numberLocale,
   turnRoleTone,
 } from "@/lib/format";
 import {
@@ -53,18 +55,6 @@ export function Enter({
   );
 }
 
-export function SourceBadge({ sample }: { sample: boolean }) {
-  const { t } = useI18n();
-  return (
-    <Badge
-      variant="outline"
-      className={sample ? "text-muted-foreground" : "text-primary"}
-    >
-      {sample ? t("common.sample") : t("common.live")}
-    </Badge>
-  );
-}
-
 export function changeClass(value: number | null | undefined): string {
   if (value == null || value === 0) {
     return "text-muted-foreground";
@@ -72,16 +62,11 @@ export function changeClass(value: number | null | undefined): string {
   return value > 0 ? "text-bullish" : "text-bearish";
 }
 
-export function formatQuantity(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: value >= 1 ? 4 : 6,
-  }).format(value);
-}
-
 export function positionLabel(
   quantity: number | null,
   symbol: string,
   empty = "—",
+  locale = "en-US",
 ): string {
   if (quantity === null) {
     return "—";
@@ -89,64 +74,7 @@ export function positionLabel(
   if (quantity <= 0) {
     return empty;
   }
-  return `${formatQuantity(quantity)} ${symbol}`;
-}
-
-export function Sparkline({
-  values,
-  width = 72,
-  height = 28,
-  sample = false,
-}: {
-  values: number[];
-  width?: number;
-  height?: number;
-  sample?: boolean;
-}) {
-  const { t } = useI18n();
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || Math.max(Math.abs(max) * 0.01, 0.01);
-  const first = values[0] ?? 0;
-  const last = values[values.length - 1] ?? 0;
-  const tone =
-    last > first ? "text-bullish" : last < first ? "text-bearish" : "text-muted-foreground";
-  const direction = last > first ? "higher" : last < first ? "lower" : "flat";
-  const label = `7-day price path, ending ${direction}${sample ? ", sample series" : ""}`;
-  const commands = values
-    .map((value, index) => {
-      const x = values.length === 1 ? width / 2 : (index / (values.length - 1)) * width;
-      const y = height - 2 - ((value - min) / span) * (height - 4);
-      return `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`;
-    })
-    .join(" ");
-
-  return (
-    <span className="inline-flex flex-col items-end gap-0.5">
-      <svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={label}
-        className={tone}
-      >
-        <path
-          d={commands}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      </svg>
-      {sample ? (
-        <span className="text-[0.65rem] font-medium text-muted-foreground">
-          {t("common.sample")}
-        </span>
-      ) : null}
-    </span>
-  );
+  return `${formatQuantity(quantity, locale)} ${symbol}`;
 }
 
 type Translate = (key: MessageKey) => string;
@@ -182,6 +110,36 @@ export function roleLabel(role: string, t: Translate): string {
   return role;
 }
 
+function kindLabel(kind: string, t: Translate): string {
+  const key = kind.toLowerCase();
+  if (key === "opening") {
+    return t("asset.kindOpening");
+  }
+  if (key === "rebuttal") {
+    return t("asset.kindRebuttal");
+  }
+  if (key === "synthesis") {
+    return t("asset.kindSynthesis");
+  }
+  if (key === "review") {
+    return t("asset.kindReview");
+  }
+  return kind;
+}
+
+function metricLabel(label: string, t: Translate): string {
+  if (label === "Active addresses") {
+    return t("asset.metricAddresses");
+  }
+  if (label === "Transactions") {
+    return t("asset.metricTransactions");
+  }
+  if (label === "Transfers") {
+    return t("asset.metricTransfers");
+  }
+  return label;
+}
+
 export function SentimentBar({ up, down }: { up: number; down: number }) {
   const upWidth = Math.max(0, Math.min(100, up));
   const downWidth = Math.max(0, Math.min(100, down));
@@ -199,6 +157,8 @@ export function ActionBadge({ action }: { action: string }) {
 }
 
 function QuoteFigure({ snapshot, align }: { snapshot: AssetSnapshot; align: "start" | "end" }) {
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
   if (snapshot.quoteLoading) {
     return (
       <div className={cn("flex flex-col gap-2", align === "end" && "items-end")}>
@@ -211,37 +171,39 @@ function QuoteFigure({ snapshot, align }: { snapshot: AssetSnapshot; align: "sta
     return <p className="max-w-xs text-sm text-destructive">{snapshot.quoteError}</p>;
   }
   if (!snapshot.quote) {
-    return <p className="text-sm text-muted-foreground">No price yet</p>;
+    return <p className="text-sm text-muted-foreground">{t("asset.noPrice")}</p>;
   }
   return (
     <div className={cn(align === "end" && "text-right")}>
-      <p className="font-heading text-3xl font-semibold tracking-tight">
-        {formatUsd(snapshot.quote.priceUsd)}
+      <p className="font-heading text-3xl font-semibold tracking-tight tabular-nums">
+        {formatUsd(snapshot.quote.priceUsd, locale)}
       </p>
-      <p className={cn("text-sm font-medium", changeClass(snapshot.quote.change24hPercent))}>
-        24h {formatChange(snapshot.quote.change24hPercent)}
+      <p className={cn("text-sm font-medium tabular-nums", changeClass(snapshot.quote.change24hPercent))}>
+        {t("dash.day")} {na(formatChange(snapshot.quote.change24hPercent, locale), t)}
       </p>
     </div>
   );
 }
 
+function na(value: string, t: Translate): string {
+  return value === "n/a" ? t("common.na") : value;
+}
+
 export function AssetHeader({ snapshot }: { snapshot: AssetSnapshot }) {
+  const { t } = useI18n();
   return (
     <header className="flex flex-col gap-4">
       <Link
         href="/"
         className="w-fit text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
       >
-        All assets
+        {t("asset.all")}
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
-              {snapshot.symbol}
-            </h1>
-            <SourceBadge sample={snapshot.sample} />
-          </div>
+          <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+            {snapshot.symbol}
+          </h1>
           <p className="text-base text-muted-foreground">{snapshot.name}</p>
         </div>
         <QuoteFigure snapshot={snapshot} align="end" />
@@ -251,6 +213,7 @@ export function AssetHeader({ snapshot }: { snapshot: AssetSnapshot }) {
 }
 
 export function RecommendationSummary({ snapshot }: { snapshot: AssetSnapshot }) {
+  const { t } = useI18n();
   if (snapshot.recommendationLoading) {
     return <Skeleton className="h-12 w-full max-w-xl" />;
   }
@@ -264,7 +227,7 @@ export function RecommendationSummary({ snapshot }: { snapshot: AssetSnapshot })
   if (!snapshot.recommendation) {
     return (
       <p className="text-sm text-muted-foreground">
-        No recommendation yet for {snapshot.symbol}.
+        {fill(t("asset.noRecommendation"), { symbol: snapshot.symbol })}
       </p>
     );
   }
@@ -272,7 +235,7 @@ export function RecommendationSummary({ snapshot }: { snapshot: AssetSnapshot })
     <div className="flex max-w-3xl flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <ActionBadge action={snapshot.recommendation.action} />
-        <span className="text-xs text-muted-foreground">Latest recommendation</span>
+        <span className="text-xs text-muted-foreground">{t("asset.latest")}</span>
       </div>
       <p className="text-sm leading-relaxed">{snapshot.recommendation.rationale}</p>
     </div>
@@ -316,13 +279,11 @@ export function AssetActions({
     (item) => item.symbol.toUpperCase() === symbol.toUpperCase(),
   );
   const isSelected = selected?.symbol.toUpperCase() === symbol.toUpperCase();
-  const note = !asset
-    ? fill(t("common.sampleNote"), { symbol })
-    : !isSelected
-      ? t("common.selectFirst")
-      : showPaper && !analysis
-        ? t("common.debateFirst")
-        : null;
+  const note = !isSelected
+    ? t("common.selectFirst")
+    : showPaper && !analysis
+      ? t("common.debateFirst")
+      : null;
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -389,15 +350,20 @@ export function AssetActions({
 }
 
 export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="grid md:grid-cols-2">
         <div className="flex flex-col gap-3 p-4 md:border-r md:border-border">
           <div>
-            <h3 className="font-heading text-sm font-semibold">Market</h3>
+            <h3 className="font-heading text-sm font-semibold">{t("asset.market")}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Spot price for {snapshot.symbol}
-              {snapshot.quote ? ` · ${snapshot.quote.asOfLabel}` : ""}.
+              {fill(t("asset.spot"), { symbol: snapshot.symbol })}
+              {snapshot.quote?.asOfLabel
+                ? ` · ${fill(t("asset.asOf"), { when: snapshot.quote.asOfLabel })}`
+                : ""}
+              .
             </p>
           </div>
           {snapshot.quoteError ? (
@@ -410,8 +376,8 @@ export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
         </div>
         <div className="flex flex-col gap-3 border-t border-border p-4 md:border-t-0">
           <div>
-            <h3 className="font-heading text-sm font-semibold">Sentiment</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Community vote split.</p>
+            <h3 className="font-heading text-sm font-semibold">{t("asset.sentiment")}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{t("asset.sentimentLead")}</p>
           </div>
           {snapshot.sentimentError ? (
             <Alert variant="destructive">
@@ -423,10 +389,10 @@ export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
             <>
               <div className="flex gap-2">
                 <Badge variant="secondary" className="text-bullish">
-                  Up {formatPercent(snapshot.sentiment.upPercent)}
+                  {t("asset.up")} {na(formatPercent(snapshot.sentiment.upPercent, locale), t)}
                 </Badge>
                 <Badge variant="secondary" className="text-bearish">
-                  Down {formatPercent(snapshot.sentiment.downPercent)}
+                  {t("asset.down")} {na(formatPercent(snapshot.sentiment.downPercent, locale), t)}
                 </Badge>
               </div>
               <SentimentBar
@@ -435,29 +401,27 @@ export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
               />
               {snapshot.sentiment.asOfLabel ? (
                 <p className="text-xs text-muted-foreground">
-                  As of {snapshot.sentiment.asOfLabel}
+                  {fill(t("asset.asOf"), { when: snapshot.sentiment.asOfLabel })}
                 </p>
               ) : null}
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">No sentiment yet.</p>
+            <p className="text-sm text-muted-foreground">{t("asset.noSentiment")}</p>
           )}
         </div>
       </div>
       <div className="flex flex-col gap-3 border-t border-border p-4">
         <div>
-          <h3 className="font-heading text-sm font-semibold">News</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Headlines used as context for the debate.
-          </p>
+          <h3 className="font-heading text-sm font-semibold">{t("asset.news")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t("asset.newsLead")}</p>
         </div>
         <HeadlineList snapshot={snapshot} />
       </div>
       <div className="flex flex-col gap-3 border-t border-border p-4">
         <div>
-          <h3 className="font-heading text-sm font-semibold">On-chain</h3>
+          <h3 className="font-heading text-sm font-semibold">{t("asset.onchain")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Daily activity for {snapshot.symbol}. Coin Metrics community data.
+            {fill(t("asset.onchainLead"), { symbol: snapshot.symbol })}
           </p>
         </div>
         {snapshot.onchainError ? (
@@ -471,21 +435,21 @@ export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
             <dl className="grid gap-4 sm:grid-cols-3">
               {snapshot.onchain.metrics.map((metric) => (
                 <div key={metric.label} className="flex flex-col gap-1">
-                  <dt className="text-xs text-muted-foreground">{metric.label}</dt>
+                  <dt className="text-xs text-muted-foreground">{metricLabel(metric.label, t)}</dt>
                   <dd className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
-                    {formatCount(metric.value)}
+                    {formatCount(metric.value, locale)}
                   </dd>
                 </div>
               ))}
             </dl>
             {snapshot.onchain.asOfLabel ? (
               <p className="text-xs text-muted-foreground">
-                As of {snapshot.onchain.asOfLabel}
+                {fill(t("asset.asOf"), { when: snapshot.onchain.asOfLabel })}
               </p>
             ) : null}
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">No on-chain data yet.</p>
+          <p className="text-sm text-muted-foreground">{t("asset.noOnchain")}</p>
         )}
       </div>
     </div>
@@ -499,6 +463,7 @@ export function HeadlineList({
   snapshot: AssetSnapshot;
   limit?: number;
 }) {
+  const { t } = useI18n();
   if (snapshot.headlinesError) {
     return (
       <Alert variant="destructive">
@@ -518,7 +483,7 @@ export function HeadlineList({
   if (items.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No recent headlines for {snapshot.symbol}.
+        {fill(t("asset.noHeadlines"), { symbol: snapshot.symbol })}
       </p>
     );
   }
@@ -539,7 +504,7 @@ export function HeadlineList({
             <p className="font-medium">{item.title}</p>
           )}
           <span className="text-xs text-muted-foreground">
-            {item.source}
+            {item.source === "Source unknown" ? t("asset.sourceUnknown") : item.source}
             {item.when ? ` · ${item.when}` : ""}
           </span>
         </li>
@@ -555,12 +520,10 @@ export function AnalysisPanel({
   snapshot: AssetSnapshot;
   showRun?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 md:p-5">
-      <p className="max-w-2xl text-sm text-muted-foreground">
-        One round: bullish case, bearish case, rebuttals, trader synthesis,
-        risk-management review.
-      </p>
+      <p className="max-w-2xl text-sm text-muted-foreground">{t("asset.debateLead")}</p>
       {showRun ? <AssetActions symbol={snapshot.symbol} showDebate /> : null}
       {snapshot.recommendationLoading ? (
         <div className="flex flex-col gap-2">
@@ -572,8 +535,7 @@ export function AnalysisPanel({
       !snapshot.recommendationLoading &&
       !snapshot.recommendationError ? (
         <p className="text-sm text-muted-foreground">
-          No debate yet for {snapshot.symbol}. Run the debate to see the
-          recommendation and transcript.
+          {fill(t("asset.noDebate"), { symbol: snapshot.symbol })}
         </p>
       ) : null}
       {snapshot.recommendation ? (
@@ -584,66 +546,50 @@ export function AnalysisPanel({
 }
 
 function RecommendationBody({ recommendation }: { recommendation: RecommendationView }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
+  const percent = (value: number | null) =>
+    value === null ? t("common.na") : na(formatPercent(value, locale), t);
   return (
     <>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <ActionBadge action={recommendation.action} />
-          <span className="text-xs text-muted-foreground">Latest recommendation</span>
+          <span className="text-xs text-muted-foreground">{t("asset.latest")}</span>
         </div>
         <p className="max-w-3xl text-base leading-relaxed">{recommendation.rationale}</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <Constraint label={t("asset.position")} value={percent(recommendation.positionSizePercent)} />
+        <Constraint label={t("asset.stop")} value={percent(recommendation.stopLossPercent)} />
+        <Constraint label={t("asset.takeProfit")} value={percent(recommendation.takeProfitPercent)} />
         <Constraint
-          label="Position"
-          value={
-            recommendation.positionSizePercent === null
-              ? "n/a"
-              : `${recommendation.positionSizePercent}%`
-          }
-        />
-        <Constraint
-          label="Stop"
-          value={
-            recommendation.stopLossPercent === null
-              ? "n/a"
-              : `${recommendation.stopLossPercent}%`
-          }
-        />
-        <Constraint
-          label="Take profit"
-          value={
-            recommendation.takeProfitPercent === null
-              ? "n/a"
-              : `${recommendation.takeProfitPercent}%`
-          }
-        />
-        <Constraint
-          label="Risk / reward"
+          label={t("asset.riskReward")}
           value={
             recommendation.riskToReward === null
-              ? "n/a"
-              : `${recommendation.riskToReward}`
+              ? t("common.na")
+              : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+                  recommendation.riskToReward,
+                )
           }
         />
       </div>
       {recommendation.riskNotes ? (
         <p className="text-sm text-muted-foreground">
-          Risk notes: {recommendation.riskNotes}
+          {t("asset.riskNotes")} {recommendation.riskNotes}
         </p>
       ) : null}
       <div className="grid overflow-hidden rounded-lg border border-border md:grid-cols-2">
         <div className="bg-bullish/5 p-3 md:border-r md:border-border">
-          <PointBlock title="Bullish points" tone="bullish" points={recommendation.bullishPoints} />
+          <PointBlock title={t("asset.bullPoints")} tone="bullish" points={recommendation.bullishPoints} empty={t("asset.noneRecorded")} />
         </div>
         <div className="border-t border-border bg-bearish/5 p-3 md:border-t-0">
-          <PointBlock title="Bearish points" tone="bearish" points={recommendation.bearishPoints} />
+          <PointBlock title={t("asset.bearPoints")} tone="bearish" points={recommendation.bearishPoints} empty={t("asset.noneRecorded")} />
         </div>
       </div>
       <p className="text-xs text-muted-foreground">{recommendation.disclaimer}</p>
       <div className="flex flex-col gap-3">
-        <h3 className="font-heading text-base font-medium">Transcript</h3>
+        <h3 className="font-heading text-base font-medium">{t("asset.transcript")}</h3>
         <ol className="divide-y divide-border border-t border-border">
           {recommendation.transcript.map((turn, index) => {
             const tone = turnRoleTone(turn.role);
@@ -658,7 +604,7 @@ function RecommendationBody({ recommendation }: { recommendation: Recommendation
                 >
                   <span>{roleLabel(turn.role, t)}</span>
                   <span className="text-muted-foreground">
-                    · {turn.kind} · round {turn.round}
+                    · {kindLabel(turn.kind, t)} · {fill(t("asset.round"), { round: String(turn.round) })}
                   </span>
                 </div>
                 <pre className="m-0 whitespace-pre-wrap font-sans text-sm leading-relaxed text-foreground">
@@ -686,10 +632,12 @@ function PointBlock({
   title,
   points,
   tone,
+  empty,
 }: {
   title: string;
   points: string[];
   tone: "bullish" | "bearish";
+  empty: string;
 }) {
   return (
     <div>
@@ -708,7 +656,7 @@ function PointBlock({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">None recorded.</p>
+        <p className="text-sm text-muted-foreground">{empty}</p>
       )}
     </div>
   );
@@ -721,7 +669,8 @@ export function PaperPanel({
   snapshot: AssetSnapshot;
   showRun?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
   const notional =
     snapshot.positionQuantity && snapshot.quote
       ? snapshot.positionQuantity * snapshot.quote.priceUsd
@@ -740,33 +689,34 @@ export function PaperPanel({
       ) : null}
       <div className="grid md:grid-cols-2">
         <div className="flex flex-col gap-1 p-4 md:border-r md:border-border">
-          <p className="text-sm text-muted-foreground">
-            Paper position · simulated, no live order
-          </p>
+          <p className="text-sm text-muted-foreground">{t("asset.paperPosition")}</p>
           {snapshot.positionLoading ? (
             <Skeleton className="h-8 w-32" />
           ) : (
             <>
-              <p className="font-heading text-2xl font-semibold tracking-tight">
-                {positionLabel(snapshot.positionQuantity, snapshot.symbol, "No position")}
+              <p className="font-heading text-2xl font-semibold tracking-tight tabular-nums">
+                {positionLabel(
+                  snapshot.positionQuantity,
+                  snapshot.symbol,
+                  t("asset.noPosition"),
+                  locale,
+                )}
               </p>
               {notional !== null && notional > 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  About {formatUsd(notional)} at the latest price.
+                  {fill(t("asset.notional"), { amount: formatUsd(notional, locale) })}
                 </p>
               ) : null}
             </>
           )}
         </div>
         <div className="flex flex-col gap-1 border-t border-border p-4 md:border-t-0">
-          <p className="text-sm text-muted-foreground">
-            {snapshot.cashSample ? "Sample paper account" : "Virtual cash"}
-          </p>
+          <p className="text-sm text-muted-foreground">{t("asset.virtualCash")}</p>
           {snapshot.cashUsd === null ? (
-            <p className="text-sm text-muted-foreground">Cash not loaded.</p>
+            <p className="text-sm text-muted-foreground">{t("asset.cashLoading")}</p>
           ) : (
             <p className="font-heading text-2xl font-semibold tracking-tight tabular-nums">
-              {formatUsd(snapshot.cashUsd)}
+              {formatUsd(snapshot.cashUsd, locale)}
             </p>
           )}
         </div>
@@ -774,26 +724,24 @@ export function PaperPanel({
       <div className="flex flex-col gap-3 border-t border-border p-4">
         <div>
           <h3 className="font-heading text-sm font-semibold">
-            Trades for {snapshot.symbol}
+            {fill(t("asset.tradesFor"), { symbol: snapshot.symbol })}
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Simulated executions tied to a recommendation.
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("asset.tradesLead")}</p>
         </div>
         {snapshot.fills.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No paper trades yet.</p>
+          <p className="text-sm text-muted-foreground">{t("asset.noTrades")}</p>
         ) : (
           <ul className="divide-y divide-border border-t border-border">
-            {snapshot.fills.map((fill) => (
-              <li key={fill.id} className="flex flex-col gap-1 py-3">
+            {snapshot.fills.map((fillRow) => (
+              <li key={fillRow.id} className="flex flex-col gap-1 py-3">
                 <strong>
-                  {fill.symbol} · {actionLabel(fill.action, t)}
+                  {fillRow.symbol} · {actionLabel(fillRow.action, t)}
                 </strong>
                 <span className="text-sm tabular-nums">
-                  {formatQuantity(fill.quantity)} @ {formatUsd(fill.priceUsd)} (
-                  {formatUsd(fill.notionalUsd)}) · {fill.status}
+                  {formatQuantity(fillRow.quantity, locale)} @ {formatUsd(fillRow.priceUsd, locale)} (
+                  {formatUsd(fillRow.notionalUsd, locale)}) · {fillRow.status}
                 </span>
-                <span className="text-xs text-muted-foreground">{fill.when}</span>
+                <span className="text-xs text-muted-foreground">{fillRow.when}</span>
               </li>
             ))}
           </ul>
@@ -808,11 +756,11 @@ export function JournalPanel({ snapshot }: { snapshot: AssetSnapshot }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-2xl text-sm text-muted-foreground">
-        Past analyses and recommendations for {snapshot.symbol}.
+        {fill(t("asset.journalLead"), { symbol: snapshot.symbol })}
       </p>
       {snapshot.journal.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No journal entries for {snapshot.symbol} yet.
+          {fill(t("asset.noJournal"), { symbol: snapshot.symbol })}
         </p>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card/50">
@@ -834,31 +782,33 @@ export function JournalPanel({ snapshot }: { snapshot: AssetSnapshot }) {
 }
 
 export function MetricGrid({ metrics }: { metrics: MetricView }) {
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
   return (
     <dl className="grid grid-cols-2 gap-3 text-sm">
       <div>
-        <dt className="text-muted-foreground">Return</dt>
-        <dd className="font-medium tabular-nums">{formatChange(metrics.returnPercent)}</dd>
+        <dt className="text-muted-foreground">{t("asset.return")}</dt>
+        <dd className="font-medium tabular-nums">{na(formatChange(metrics.returnPercent, locale), t)}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Win rate</dt>
-        <dd className="font-medium tabular-nums">{formatPercent(metrics.winRatePercent)}</dd>
+        <dt className="text-muted-foreground">{t("asset.winRate")}</dt>
+        <dd className="font-medium tabular-nums">{na(formatPercent(metrics.winRatePercent, locale), t)}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Maximum drawdown</dt>
-        <dd className="font-medium tabular-nums">{formatPercent(metrics.maxDrawdownPercent)}</dd>
+        <dt className="text-muted-foreground">{t("asset.drawdown")}</dt>
+        <dd className="font-medium tabular-nums">{na(formatPercent(metrics.maxDrawdownPercent, locale), t)}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Approximate Sharpe</dt>
-        <dd className="font-medium tabular-nums">{formatSharpe(metrics.sharpeRatio)}</dd>
+        <dt className="text-muted-foreground">{t("asset.sharpe")}</dt>
+        <dd className="font-medium tabular-nums">{na(formatSharpe(metrics.sharpeRatio, locale), t)}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Trade count</dt>
-        <dd className="font-medium tabular-nums">{metrics.tradeCount}</dd>
+        <dt className="text-muted-foreground">{t("asset.tradeCount")}</dt>
+        <dd className="font-medium tabular-nums">{formatCount(metrics.tradeCount, locale)}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">Ending equity</dt>
-        <dd className="font-medium tabular-nums">{formatUsd(metrics.endingEquityUsd)}</dd>
+        <dt className="text-muted-foreground">{t("asset.endingEquity")}</dt>
+        <dd className="font-medium tabular-nums">{formatUsd(metrics.endingEquityUsd, locale)}</dd>
       </div>
     </dl>
   );
@@ -875,12 +825,12 @@ export function BacktestPanel({
   onDays: (days: WindowDays) => void;
   showRun?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Compares recorded paper trades with buy-and-hold for {snapshot.symbol}. A
-          fresh $10,000 virtual book. The paper account is left unchanged.
+          {fill(t("asset.backtestLead"), { symbol: snapshot.symbol })}
         </p>
         <div className="flex flex-wrap gap-2">
           {WINDOWS.map((window) => (
@@ -890,7 +840,7 @@ export function BacktestPanel({
               variant={days === window ? "default" : "outline"}
               onClick={() => onDays(window)}
             >
-              {window} days
+              {fill(t("asset.days"), { days: String(window) })}
             </Button>
           ))}
         </div>
@@ -910,7 +860,7 @@ export function BacktestPanel({
         ) : null}
       </div>
       {snapshot.backtestLoading ? (
-        <p className="text-sm text-muted-foreground">Loading backtest…</p>
+        <p className="text-sm text-muted-foreground">{t("asset.backtestLoading")}</p>
       ) : null}
       {snapshot.backtest ? (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -921,27 +871,27 @@ export function BacktestPanel({
             <p className="text-sm text-muted-foreground">
               {snapshot.backtest.periodLabel}.{" "}
               {snapshot.backtest.decisionsInPeriod === 0
-                ? "No paper-trade decisions fell in this period. The strategy stays in virtual cash and is still compared with buy-and-hold."
-                : `${snapshot.backtest.decisionsInPeriod} paper-trade decisions in this period.`}
+                ? t("asset.noDecisions")
+                : fill(t("asset.decisions"), {
+                    count: String(snapshot.backtest.decisionsInPeriod),
+                  })}
             </p>
             <p className="text-xs text-muted-foreground">{snapshot.backtest.disclaimer}</p>
           </div>
           <div className="grid border-t border-border md:grid-cols-2">
             <div className="flex flex-col gap-3 p-4 md:border-r md:border-border">
               <div>
-                <h3 className="font-heading text-sm font-semibold">Recorded decisions</h3>
+                <h3 className="font-heading text-sm font-semibold">{t("asset.recorded")}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Replay of buy and sell paper trades for {snapshot.symbol}.
+                  {fill(t("asset.recordedLead"), { symbol: snapshot.symbol })}
                 </p>
               </div>
               <MetricGrid metrics={snapshot.backtest.strategy} />
             </div>
             <div className="flex flex-col gap-3 border-t border-border p-4 md:border-t-0">
               <div>
-                <h3 className="font-heading text-sm font-semibold">Buy-and-hold</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Full virtual cash at the first close, held to the last close.
-                </p>
+                <h3 className="font-heading text-sm font-semibold">{t("asset.hold")}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{t("asset.holdLead")}</p>
               </div>
               <MetricGrid metrics={snapshot.backtest.buyAndHold} />
             </div>
@@ -949,7 +899,7 @@ export function BacktestPanel({
         </div>
       ) : !snapshot.backtestLoading && !snapshot.backtestError ? (
         <p className="text-sm text-muted-foreground">
-          No backtest yet for {snapshot.symbol}. Choose a window and run one.
+          {fill(t("asset.noBacktest"), { symbol: snapshot.symbol })}
         </p>
       ) : null}
     </div>

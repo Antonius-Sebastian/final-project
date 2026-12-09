@@ -25,7 +25,6 @@ _METRICS = {
 def setup_function() -> None:
     os.environ["SESSION_COOKIE_SECURE"] = "false"
     os.environ.pop("SUPERUSER_EMAIL", None)
-    os.environ["PASSWORD_RESET_REVEAL"] = "true"
     with connect() as conn:
         wipe(conn)
         conn.commit()
@@ -40,7 +39,7 @@ def test_register_login_logout_and_session() -> None:
     assert registered.status_code == 201
     body = registered.json()
     assert body["email"] == "ada@example.com"
-    assert body["username"] is None
+    assert "username" not in body
     assert body["language"] == "en"
     assert body["is_superuser"] is False
     assert body["totp_enabled"] is False

@@ -10,22 +10,28 @@ import {
   changeClass,
   Enter,
   positionLabel,
-  SourceBadge,
 } from "@/components/board/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatChange, formatPercent, formatUsd } from "@/lib/format";
+import { formatChange, formatPercent, formatUsd, numberLocale } from "@/lib/format";
 import type { AssetSnapshot } from "@/lib/board";
 import { useWorkspace } from "@/lib/workspace-context";
 import { cn } from "@/lib/utils";
 
 export function Dashboard() {
   const data = useBoard();
-  const { t } = useI18n();
-  const { assets, symbol, setSymbol, addAsset, selectAsset, removeAsset } = useWorkspace();
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
+  const { assets, symbol, setSymbol, addAsset, selectAsset, removeAsset, refresh } = useWorkspace();
   const selectAttempt = useRef<number | null>(null);
 
   useEffect(() => {
@@ -49,27 +55,24 @@ export function Dashboard() {
 
   return (
     <Enter className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center gap-2">
+      <header className="flex flex-wrap items-center gap-3">
         <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
           {t("dash.title")}
         </h1>
-        {data.status === "empty" || data.status === "unavailable" ? (
-          <SourceBadge sample />
-        ) : null}
       </header>
 
       {notices.map((notice) => (
         <Alert key={notice} variant="destructive">
-          <AlertDescription>{notice}</AlertDescription>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{notice}</span>
+            {data.status === "unavailable" ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => void refresh()}>
+                {t("dash.retry")}
+              </Button>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ))}
-
-      {data.status === "empty" ? (
-        <p className="text-sm text-muted-foreground">{t("dash.sampleLine")}</p>
-      ) : null}
-      {data.status === "unavailable" ? (
-        <p className="text-sm text-muted-foreground">{t("dash.sampleDown")}</p>
-      ) : null}
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <form
@@ -97,6 +100,13 @@ export function Dashboard() {
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-5/6" />
           </div>
+        ) : data.status === "empty" ? (
+          <Empty className="border-0">
+            <EmptyHeader>
+              <EmptyTitle>{t("dash.emptyTitle")}</EmptyTitle>
+              <EmptyDescription>{t("dash.emptyBody")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
@@ -135,6 +145,7 @@ export function Dashboard() {
                     key={row.symbol}
                     row={row}
                     selected={data.selectedSymbol === row.symbol}
+                    locale={locale}
                     sharedError={data.boardError}
                     assetId={
                       assets.find((item) => item.symbol.toUpperCase() === row.symbol)?.id
@@ -163,15 +174,18 @@ function AssetRow({
   selected,
   sharedError,
   assetId,
+  locale,
   onRemove,
 }: {
   row: AssetSnapshot;
   selected: boolean;
   sharedError: string;
   assetId: number | undefined;
+  locale: string;
   onRemove: (id: number) => Promise<void>;
 }) {
   const { t } = useI18n();
+  const shown = (value: string) => (value === "n/a" ? t("common.na") : value);
   const priceError = cellProblem(row.quoteError, sharedError);
   const sentimentError = cellProblem(row.sentimentError, sharedError);
   const headlineError = cellProblem(row.headlinesError, sharedError);
@@ -201,7 +215,7 @@ function AssetRow({
         ) : priceError ? (
           <span className="text-xs text-destructive">{priceError}</span>
         ) : row.quote ? (
-          formatUsd(row.quote.priceUsd)
+          formatUsd(row.quote.priceUsd, locale)
         ) : (
           t("dash.noPrice")
         )}
@@ -212,7 +226,7 @@ function AssetRow({
           changeClass(row.quote?.change24hPercent),
         )}
       >
-        {row.quote ? formatChange(row.quote.change24hPercent) : "—"}
+        {row.quote ? shown(formatChange(row.quote.change24hPercent, locale)) : "—"}
       </td>
       <td className="px-4 py-3 tabular-nums">
         {row.sentimentLoading ? (
@@ -220,7 +234,7 @@ function AssetRow({
         ) : sentimentError ? (
           <span className="text-xs text-destructive">{sentimentError}</span>
         ) : row.sentiment ? (
-          `${formatPercent(row.sentiment.upPercent)} ${t("dash.up")}`
+          `${shown(formatPercent(row.sentiment.upPercent, locale))} ${t("dash.up")}`
         ) : (
           t("dash.noSentiment")
         )}
@@ -242,7 +256,7 @@ function AssetRow({
       <td className="px-4 py-3 tabular-nums">
         {row.positionLoading
           ? t("dash.loading")
-          : positionLabel(row.positionQuantity, row.symbol)}
+          : positionLabel(row.positionQuantity, row.symbol, "—", locale)}
       </td>
       <td className="px-4 py-3 text-right">
         {assetId !== undefined ? (

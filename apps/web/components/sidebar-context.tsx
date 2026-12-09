@@ -17,7 +17,6 @@ type SidebarValue = {
   setDesktopOpen: (open: boolean) => void;
   sheetOpen: boolean;
   setSheetOpen: (open: boolean) => void;
-  reveal: () => void;
 };
 
 const SidebarContext = createContext<SidebarValue | null>(null);
@@ -70,19 +69,9 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
     emit();
   }, []);
 
-  const reveal = useCallback(() => {
-    const narrow = window.matchMedia("(max-width: 767px)").matches;
-    if (narrow) {
-      setSheetOpen(true);
-      return;
-    }
-    writeSidebar(true);
-    emit();
-  }, []);
-
   const value = useMemo(
-    () => ({ desktopOpen, setDesktopOpen, sheetOpen, setSheetOpen, reveal }),
-    [desktopOpen, setDesktopOpen, sheetOpen, reveal],
+    () => ({ desktopOpen, setDesktopOpen, sheetOpen, setSheetOpen }),
+    [desktopOpen, setDesktopOpen, sheetOpen],
   );
 
   return <SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>;

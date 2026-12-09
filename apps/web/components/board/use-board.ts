@@ -4,12 +4,13 @@ import {
   boardStatus,
   buildAccount,
   buildSnapshot,
-  SAMPLE_SYMBOLS,
   type AccountView,
   type AssetSnapshot,
   type BoardStatus,
   type WorkspaceSlice,
 } from "@/lib/board";
+import { numberLocale } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import { useWorkspace } from "@/lib/workspace-context";
 
 export function useBoard(): {
@@ -22,6 +23,8 @@ export function useBoard(): {
   snapshotFor: (symbol: string) => AssetSnapshot;
 } {
   const workspace = useWorkspace();
+  const { language } = useI18n();
+  const locale = numberLocale(language);
   const slice: WorkspaceSlice = {
     selectedSymbol: workspace.selected?.symbol ?? null,
     market: workspace.market,
@@ -53,14 +56,10 @@ export function useBoard(): {
     paperCash: workspace.paperCash,
     journalError: workspace.journalError,
   });
-  const live = status === "watchlist";
-  const symbols = live
-    ? workspace.assets.map((asset) => asset.symbol)
-    : status === "pending"
-      ? []
-      : SAMPLE_SYMBOLS;
-  const rows = symbols.map((symbol) => buildSnapshot(symbol, slice, live));
-  const account = buildAccount(slice, status, rows);
+  const symbols =
+    status === "pending" ? [] : workspace.assets.map((asset) => asset.symbol);
+  const rows = symbols.map((symbol) => buildSnapshot(symbol, slice, locale));
+  const account = buildAccount(slice, status, locale);
 
   return {
     status,
@@ -71,7 +70,7 @@ export function useBoard(): {
     selectedSymbol: slice.selectedSymbol?.toUpperCase() ?? null,
     snapshotFor(symbol: string) {
       const key = symbol.toUpperCase();
-      return rows.find((row) => row.symbol === key) ?? buildSnapshot(key, slice, live);
+      return rows.find((row) => row.symbol === key) ?? buildSnapshot(key, slice, locale);
     },
   };
 }

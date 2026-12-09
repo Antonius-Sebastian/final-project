@@ -17,7 +17,6 @@ client = TestClient(app)
 
 
 def setup_function() -> None:
-    os.environ["PASSWORD_RESET_REVEAL"] = "true"
     prepare_signed_in(client)
     set_price_connector(default_price_connector)
     set_llm_client(default_llm_client)
@@ -26,7 +25,6 @@ def setup_function() -> None:
 def teardown_function() -> None:
     os.environ.pop("SUPERUSER_EMAIL", None)
     os.environ.pop("LLM_API_KEY", None)
-    os.environ["PASSWORD_RESET_REVEAL"] = "true"
     set_price_connector(default_price_connector)
     set_llm_client(default_llm_client)
 
@@ -44,34 +42,23 @@ def test_password_requires_a_letter_and_a_non_letter() -> None:
     assert hyphen.status_code == 201
 
 
-def test_username_and_language_persist_for_the_user() -> None:
-    saved = client.patch(
-        "/auth/profile",
-        json={"username": "Ada_Room", "language": "id"},
-    )
+def test_language_persists_for_the_user() -> None:
+    saved = client.patch("/auth/profile", json={"language": "id"})
     assert saved.status_code == 200
     body = saved.json()
-    assert body["username"] == "Ada_Room"
+    assert "username" not in body
     assert body["language"] == "id"
     assert "llm_api_key" not in body
 
     session = client.get("/auth/session")
-    assert session.json()["username"] == "Ada_Room"
+    assert "username" not in session.json()
     assert session.json()["language"] == "id"
 
     rejected = client.patch("/auth/profile", json={"language": "fr"})
     assert rejected.status_code == 400
 
-    other = TestClient(app)
-    taken = other.post(
-        "/auth/register",
-        json={
-            "email": "other@example.com",
-            "password": TEST_PASSWORD,
-            "username": "ada_room",
-        },
-    )
-    assert taken.status_code == 409
+    empty = client.patch("/auth/profile", json={})
+    assert empty.status_code == 400
 
 
 def test_language_saved_at_registration() -> None:
@@ -82,52 +69,20 @@ def test_language_saved_at_registration() -> None:
             "email": "malay@example.com",
             "password": TEST_PASSWORD,
             "language": "ms",
-            "username": "malay_user",
         },
     )
     assert created.status_code == 201
     assert created.json()["language"] == "ms"
-    assert created.json()["username"] == "malay_user"
+    assert "username" not in created.json()
     assert fresh.get("/auth/session").json()["language"] == "ms"
 
 
-def test_forgot_and_reset_password_replaces_the_session() -> None:
-    issued = client.post("/auth/forgot-password", json={"email": TEST_EMAIL})
-    assert issued.status_code == 200
-    body = issued.json()
-    assert body["accepted"] is True
-    code = body["reset_code"]
-    assert isinstance(code, str) and code
-    assert TEST_PASSWORD not in issued.text
-
-    missing = client.post(
-        "/auth/forgot-password",
-        json={"email": "missing@example.com"},
+def test_signed_in_password_change_replaces_the_session_password() -> None:
+    changed = client.post(
+        "/auth/password",
+        json={"current_password": TEST_PASSWORD, "new_password": "reset-secret-1"},
     )
-    assert missing.json()["accepted"] is True
-    assert missing.json()["reset_code"] is None
-
-    reset = client.post(
-        "/auth/reset-password",
-        json={
-            "email": TEST_EMAIL,
-            "reset_code": code,
-            "new_password": "reset-secret-1",
-        },
-    )
-    assert reset.status_code == 204
-    assert client.get("/auth/session").status_code == 401
-
-    reused = client.post(
-        "/auth/reset-password",
-        json={
-            "email": TEST_EMAIL,
-            "reset_code": code,
-            "new_password": "reset-secret-2",
-        },
-    )
-    assert reused.status_code == 401
-
+    assert changed.status_code == 204
     fresh = TestClient(app)
     old = fresh.post(
         "/auth/login",
@@ -139,18 +94,6 @@ def test_forgot_and_reset_password_replaces_the_session() -> None:
         json={"email": TEST_EMAIL, "password": "reset-secret-1"},
     )
     assert logged_in.status_code == 200
-
-
-def test_reset_code_stays_hidden_when_reveal_is_off() -> None:
-    os.environ["PASSWORD_RESET_REVEAL"] = "false"
-    issued = client.post("/auth/forgot-password", json={"email": TEST_EMAIL})
-    assert issued.json()["reset_code"] is None
-    with connect() as conn:
-        row = conn.execute(
-            "SELECT count(*) AS n FROM password_reset WHERE used_at IS NULL"
-        ).fetchone()
-    assert row is not None
-    assert int(row["n"]) == 1
 
 
 def test_login_rate_limit() -> None:

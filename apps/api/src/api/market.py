@@ -111,7 +111,7 @@ def _headline(item: NewsItem) -> BoardHeadlineOut:
 def watchlist_board(user_id: UserId) -> BoardOut:
     """Live price, sentiment, and headlines for every watchlist asset.
 
-    The 7-day line stays a labeled sample. This endpoint does not fetch history.
+    This endpoint does not fetch history.
     """
     try:
         with connect() as conn:

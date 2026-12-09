@@ -5,9 +5,7 @@ import Link from "next/link";
 import {
   actionLabel,
   Enter,
-  formatQuantity,
   positionLabel,
-  SourceBadge,
 } from "@/components/board/shared";
 import { useBoard } from "@/components/board/use-board";
 import { useI18n } from "@/lib/i18n";
@@ -19,7 +17,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { formatUsd } from "@/lib/format";
+import { formatQuantity, formatUsd, numberLocale } from "@/lib/format";
 
 export function JournalScreen() {
   const { account } = useBoard();
@@ -28,12 +26,9 @@ export function JournalScreen() {
   return (
     <Enter className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
-            {t("journal.title")}
-          </h1>
-          <SourceBadge sample={account.sample} />
-        </div>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+          {t("journal.title")}
+        </h1>
         <p className="max-w-[68ch] text-base text-muted-foreground">{t("journal.description")}</p>
       </header>
       {account.error ? (
@@ -105,17 +100,15 @@ export function JournalScreen() {
 
 export function AccountScreen() {
   const { account } = useBoard();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
 
   return (
     <Enter className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
-            {t("account.title")}
-          </h1>
-          <SourceBadge sample={account.sample} />
-        </div>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+          {t("account.title")}
+        </h1>
         <p className="max-w-[68ch] text-base text-muted-foreground">{t("account.description")}</p>
       </header>
       {account.error ? (
@@ -128,14 +121,14 @@ export function AccountScreen() {
           <div className="flex flex-col gap-1">
             <h2 className="font-heading text-base font-semibold">{t("account.cash")}</h2>
             <p className="text-xs text-muted-foreground">
-              {account.sample ? t("account.cashSample") : t("account.cashLive")}
+              {t("account.cashLive")}
             </p>
           </div>
           {account.cashLoading || account.cashUsd === null ? (
             <p className="text-sm text-muted-foreground">{t("account.loading")}</p>
           ) : (
             <p className="font-heading text-2xl font-semibold tabular-nums tracking-tight">
-              {formatUsd(account.cashUsd)}
+              {formatUsd(account.cashUsd, locale)}
             </p>
           )}
         </div>
@@ -172,11 +165,11 @@ export function AccountScreen() {
                         </Link>
                       </th>
                       <td className="px-4 py-3 tabular-nums">
-                        {positionLabel(position.quantity, position.symbol)}
+                        {positionLabel(position.quantity, position.symbol, "—", locale)}
                       </td>
                       <td className="px-4 py-3 tabular-nums">
                         {position.priceUsd
-                          ? formatUsd(position.quantity * position.priceUsd)
+                          ? formatUsd(position.quantity * position.priceUsd, locale)
                           : "—"}
                       </td>
                     </tr>
@@ -229,9 +222,9 @@ export function AccountScreen() {
                         {fill.symbol}
                       </th>
                       <td className="px-4 py-3">{actionLabel(fill.action, t)}</td>
-                      <td className="px-4 py-3 tabular-nums">{formatQuantity(fill.quantity)}</td>
-                      <td className="px-4 py-3 tabular-nums">{formatUsd(fill.priceUsd)}</td>
-                      <td className="px-4 py-3 tabular-nums">{formatUsd(fill.notionalUsd)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatQuantity(fill.quantity, locale)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatUsd(fill.priceUsd, locale)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatUsd(fill.notionalUsd, locale)}</td>
                       <td className="px-4 py-3">{fill.status}</td>
                     </tr>
                   ))}

@@ -15,7 +15,6 @@ from fastapi import HTTPException
 
 _LETTER = re.compile(r"[A-Za-z]")
 _NON_LETTER = re.compile(r"[^A-Za-z]")
-_USERNAME = re.compile(r"^[A-Za-z0-9_]{3,32}$")
 LANGUAGES = frozenset({"en", "id", "ms"})
 PASSWORD_RULE = (
     "Use a password of 8 to 128 characters, with at least one letter "
@@ -49,25 +48,6 @@ def normalize_language(value: str | None) -> str:
             detail="Choose English, Bahasa Indonesia, or Bahasa Malaysia.",
         )
     return code
-
-
-def normalize_username(value: str | None, *, allow_clear: bool = False) -> str | None:
-    if value is None:
-        return None
-    text = value.strip()
-    if text == "":
-        if allow_clear:
-            return None
-        raise HTTPException(
-            status_code=400,
-            detail="Use 3 to 32 letters, numbers, or underscores.",
-        )
-    if _USERNAME.fullmatch(text) is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Use 3 to 32 letters, numbers, or underscores.",
-        )
-    return text
 
 
 def reset_rate_limit() -> None:
