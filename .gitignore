@@ -31,3 +31,8 @@ htmlcov/
 # os
 .DS_Store
 Thumbs.db
+
+# local product notes and design working files
+/docs/
+/DESIGN.md
+/.impeccable/

@@ -4,8 +4,6 @@ Analysis Room is a local app for retail cryptocurrency investors and enthusiasts
 
 Paper trades use virtual cash. The app sends no live orders, holds no funds, and does not give financial advice. You keep the investment decision. This is a local app, not a production deployment.
 
-The product description is in [docs/product.md](docs/product.md). Names are in [docs/glossary.md](docs/glossary.md). What the repository already does is in [docs/status.md](docs/status.md).
-
 ## Prerequisites
 
 - Docker with Compose. `docker-compose.yml` starts PostgreSQL 17.
