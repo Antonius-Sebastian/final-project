@@ -16,7 +16,7 @@ export function ColorModeToggle() {
       type="button"
       variant="outline"
       size="icon"
-      className="shrink-0"
+      className="min-h-11 min-w-11 shrink-0"
       aria-label={mode === "dark" ? t("shell.light") : t("shell.dark")}
       onClick={() => setMode(next)}
     >

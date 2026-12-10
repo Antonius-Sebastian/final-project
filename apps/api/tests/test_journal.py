@@ -20,7 +20,9 @@ from api.paper_trades import (
     STARTING_CASH_USD,
     set_paper_trade_price_connector,
 )
+from api.technical import reset_history_connector, set_history_connector
 from tests.accounts import prepare_signed_in
+from tests.fakes import QuietHistory
 
 client = TestClient(app)
 
@@ -49,7 +51,9 @@ class FixedPrice:
 
 
 class FixedNews:
-    def fetch_news(self, symbol: str, *, limit: int = 5) -> list[NewsItem]:
+    def fetch_news(
+        self, symbol: str, *, limit: int = 5, language: str = "en"
+    ) -> list[NewsItem]:
         return [
             NewsItem(
                 title=f"{symbol} headline",
@@ -105,7 +109,7 @@ def _run_analysis(*, action: str = "buy", size: float = 10.0) -> None:
     set_analysis_sentiment_connector(FixedSentiment())
     set_paper_trade_price_connector(FixedPrice())
     response = client.post("/analysis/selected")
-    assert response.status_code == 201
+    assert response.status_code == 202
 
 
 @pytest.fixture(autouse=True)
@@ -116,6 +120,7 @@ def reset_state() -> None:
     set_analysis_news_connector(default_news_connector)
     set_analysis_sentiment_connector(default_sentiment_connector)
     set_paper_trade_price_connector(default_price_connector)
+    set_history_connector(QuietHistory())
     reset_latest_analysis()
     yield
     set_llm_client(default_llm_client)
@@ -123,6 +128,7 @@ def reset_state() -> None:
     set_analysis_news_connector(default_news_connector)
     set_analysis_sentiment_connector(default_sentiment_connector)
     set_paper_trade_price_connector(default_price_connector)
+    reset_history_connector()
     reset_latest_analysis()
 
 

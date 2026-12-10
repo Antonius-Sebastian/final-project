@@ -147,7 +147,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               {t("auth.needAccount")}{" "}
               <Link
                 href="/register"
-                className="font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+                className="font-medium text-primary-ink no-underline transition-colors duration-150 hover:text-foreground"
               >
                 {t("auth.register")}
               </Link>
@@ -157,7 +157,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               {t("auth.haveAccount")}{" "}
               <Link
                 href="/login"
-                className="font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+                className="font-medium text-primary-ink no-underline transition-colors duration-150 hover:text-foreground"
               >
                 {t("auth.login")}
               </Link>

@@ -82,7 +82,7 @@ export function JournalScreen() {
                     <td className="px-4 py-3 text-right">
                       <Link
                         href={`/assets/${entry.symbol.toLowerCase()}`}
-                        className="font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+                        className="font-medium text-primary-ink no-underline transition-colors duration-150 hover:text-foreground"
                       >
                         {fill(t("journal.open"), { symbol: entry.symbol })}
                       </Link>
@@ -159,7 +159,7 @@ export function AccountScreen() {
                       <th scope="row" className="px-4 py-3 font-medium">
                         <Link
                           href={`/assets/${position.symbol.toLowerCase()}`}
-                          className="text-primary no-underline transition-colors duration-150 hover:text-foreground"
+                          className="text-primary-ink no-underline transition-colors duration-150 hover:text-foreground"
                         >
                           {position.symbol}
                         </Link>
@@ -210,6 +210,9 @@ export function AccountScreen() {
                     <th scope="col" className="px-4 py-3 font-medium">
                       {t("account.status")}
                     </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      {t("account.analysis")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -226,6 +229,7 @@ export function AccountScreen() {
                       <td className="px-4 py-3 tabular-nums">{formatUsd(fill.priceUsd, locale)}</td>
                       <td className="px-4 py-3 tabular-nums">{formatUsd(fill.notionalUsd, locale)}</td>
                       <td className="px-4 py-3">{fill.status}</td>
+                      <td className="px-4 py-3 tabular-nums">{fill.analysisId ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>

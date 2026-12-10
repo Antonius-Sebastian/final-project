@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
+from api.connectors.coingecko import select_coin_id
 from api.net import open_bytes
 
 
@@ -138,16 +139,11 @@ class CoinGeckoPriceConnector:
         coins = payload.get("coins")
         if not isinstance(coins, list):
             raise PriceLookupError(f"Could not search for {key}.")
-        for coin in coins:
-            if (
-                isinstance(coin, dict)
-                and str(coin.get("symbol", "")).upper() == key
-                and coin.get("id")
-            ):
-                coin_id = str(coin["id"])
-                self._coin_ids[key] = coin_id
-                return coin_id
-        raise PriceLookupError(f"No market listing found for {key}.")
+        coin_id = select_coin_id(coins, key)
+        if coin_id is None:
+            raise PriceLookupError(f"No market listing found for {key}.")
+        self._coin_ids[key] = coin_id
+        return coin_id
 
     def _get_json(self, path: str) -> dict:
         request = urllib.request.Request(

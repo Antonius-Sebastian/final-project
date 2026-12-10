@@ -85,7 +85,9 @@ class _BoardPrice:
 
 
 class _BoardNews:
-    def fetch_news(self, symbol: str, *, limit: int = 5) -> list[NewsItem]:
+    def fetch_news(
+        self, symbol: str, *, limit: int = 5, language: str = "en"
+    ) -> list[NewsItem]:
         return [
             NewsItem(
                 title=f"{symbol} headline",

@@ -61,6 +61,13 @@ export type SelectedContext = {
     as_of: string | null;
     error: string | null;
   };
+  technical: {
+    return_7d_percent: number | null;
+    return_30d_percent: number | null;
+    distance_sma7_percent: number | null;
+    distance_sma30_percent: number | null;
+    error: string | null;
+  };
 };
 
 export type DebateTurn = {
@@ -68,6 +75,37 @@ export type DebateTurn = {
   kind: string;
   round: number;
   content: string;
+};
+
+export type AnalysisHeadline = {
+  title: string;
+  url: string | null;
+  source: string | null;
+  published_at: string | null;
+};
+
+export type AnalysisContext = {
+  price_usd: number | null;
+  change_24h_percent: number | null;
+  votes_up_percent: number | null;
+  votes_down_percent: number | null;
+  headlines: AnalysisHeadline[];
+  onchain: string[];
+  technical?: string[];
+  technical_error?: string | null;
+  market_error: string | null;
+  sentiment_error: string | null;
+  news_error: string | null;
+  onchain_error: string | null;
+};
+
+export type DebateProgress = {
+  id: number;
+  symbol: string;
+  status: "running" | "failed" | "complete";
+  transcript: DebateTurn[];
+  error: string | null;
+  updated_at: string;
 };
 
 export type Analysis = {
@@ -87,6 +125,9 @@ export type Analysis = {
     risk_notes: string;
     disclaimer: string;
   };
+  trader_action?: string | null;
+  trader_rationale?: string | null;
+  context?: AnalysisContext | null;
   created_at?: string | null;
 };
 
@@ -126,5 +167,6 @@ export type PaperTrade = {
   status: string;
   cash_usd_after: number;
   disclaimer: string;
+  analysis_id?: number | null;
   created_at: string;
 };

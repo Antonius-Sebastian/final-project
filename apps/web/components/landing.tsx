@@ -35,7 +35,7 @@ export function Landing() {
           <AuthActions />
           <Link
             href="/help"
-            className="text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+            className="text-sm font-medium text-primary-ink no-underline transition-colors duration-150 hover:text-foreground"
           >
             {t("landing.faq")}
           </Link>

@@ -51,7 +51,7 @@ class _OffNews:
     def __init__(self, message: str) -> None:
         self._message = message
 
-    def fetch_news(self, symbol: str, *, limit: int = 5) -> list:
+    def fetch_news(self, symbol: str, *, limit: int = 5, language: str = "en") -> list:
         raise NewsLookupError(self._message)
 
 

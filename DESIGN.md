@@ -76,7 +76,7 @@ Older addresses redirect. `/watchlist` opens `/`. `/brief`, `/analysis`, `/paper
 Restrained neutrals plus one primary accent. Theme tokens map to shadcn CSS variables (`--background`, `--primary`, …) plus `--bullish` / `--bearish`.
 
 ### Graphite Night (default)
-- **Primary sky** (#6ea8fe): primary actions, journey active state, focus
+- **Primary sky** (#6ea8fe): button fills, the current nav pill, and focus on Graphite Night. Text that sits on the page uses primary ink.
 - **Charcoal ground** (#121418): page background
 - **Raised card** (#1a1d23): work surfaces
 - **Ink** (#e8eaed) / **Muted** (#9aa3b2)
@@ -84,7 +84,8 @@ Restrained neutrals plus one primary accent. Theme tokens map to shadcn CSS vari
 
 ### Graphite Day (light)
 Same sky primary and the same cool gray family, with the night ground and ink swapped so text stays readable.
-- **Primary sky** (#6ea8fe), label (#0b1220)
+- **Primary sky** (#6ea8fe) stays the button fill, with label (#0b1220)
+- **Primary ink** (#2458a6): link and icon text on the day ground. The day focus ring uses this ink so it stays readable.
 - **Ground** (#e8eaed): the night ink, used as the page background
 - **Raised card** (#f7f8fa)
 - **Ink** (#121418) / **Muted** (#5c6774)
@@ -130,7 +131,7 @@ Library: Motion (`motion/react`).
 Built with shadcn/ui (Base UI primitives): Button, Card, Badge, Input, Label, Alert, Empty, Skeleton, Separator, Sheet, Tabs/Toggle where needed.
 
 ### Navigation
-Sidebar links mark the current page and use one icon weight. They render only after sign-in, in groups: Dashboard, Journal, and Paper account; Settings; Help. Admin is included only for a super user. The email, the language menu, log out, and the color-mode control sit in the signed-in header: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies the theme, and a closed sidebar, before first paint. Clearing storage returns to Graphite Night and an open sidebar. Language is stored on the account and, before sign-in, in the `analysis-room-language` cookie. The menu shows the endonyms English, Bahasa Indonesia, and Bahasa Malaysia. If saving the language fails, the control says so. `/login` and `/register` are separate pages. A logged-out visit to a signed-in route, including `/admin`, opens `/login`. `/help` stays open, and `/docs` redirects to `/help`. A signed-in visit to an auth page opens the dashboard. The sidebar closes from the header on every width, and from a control inside the wide-screen sidebar. The narrow-screen drawer also closes from its own close control and after a link is chosen.
+Sidebar links mark the current page and use one icon weight. They render only after sign-in, in groups: Dashboard, Journal, and Paper account; Settings; Help. Admin is included only for a super user. The email, the language menu, log out, and the color-mode control sit in the signed-in header: sun switches to Graphite Day, moon switches back to Graphite Night. The choice is stored in `localStorage` under `analysis-room-theme` (`dark` or `light`). A script in the document head applies the theme, and a closed sidebar, before first paint. Clearing storage returns to Graphite Night and an open sidebar. Language is stored on the account and, before sign-in, in the `analysis-room-language` cookie. The menu shows the endonyms English, Bahasa Indonesia, and Bahasa Malaysia. If saving the language fails, the control says so. `/login` and `/register` are separate pages. A logged-out visit to a signed-in route, including `/admin`, opens `/login`. `/help` stays open, and `/docs` redirects to `/help`. A signed-in visit to an auth page opens the dashboard. The sidebar opens and closes from one header control on every width. The narrow-screen drawer also closes from its own close control and after a link is chosen. While the wide sidebar is open, the product name in it is text. The header name stays a link home when that sidebar is closed, and on the signed-out frame.
 
 ### Forms
 Label above input; destructive Alert for API errors; Empty for no assets.
@@ -141,7 +142,7 @@ Label above input; destructive Alert for API errors; Empty for no assets.
 - **Do** keep the product name visible in the shell.
 - **Do** keep a short simulation line near the product name. The recommendation, paper trade, backtest, and Help page still state the educational limit. Do not put a second disclaimer banner in the shell.
 - **Do** put the primary action on the page that needs it. The landing page has one Log in / Register pair. Help and Settings do not add a back-to-dashboard button.
-- **Do** use theme tokens (`bg-background`, `text-primary`, `text-bullish`) instead of raw color utilities.
+- **Do** use theme tokens (`bg-background`, `text-primary-ink`, `text-bullish`) instead of raw color utilities. `bg-primary` stays the sky fill.
 - **Do** boot Graphite Night when no color mode is stored.
 
 ### Don't:

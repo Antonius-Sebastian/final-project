@@ -47,7 +47,7 @@ export function AssetDetail({ symbol }: { symbol: string }) {
         <p className="text-sm text-muted-foreground">{t("asset.unknownHint")}</p>
         <Link
           href="/"
-          className="text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+          className="text-sm font-medium text-primary-ink no-underline transition-colors duration-150 hover:text-foreground"
         >
           {t("asset.all")}
         </Link>

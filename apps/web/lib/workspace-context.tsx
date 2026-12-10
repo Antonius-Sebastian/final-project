@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n";
 import type {
   Analysis,
   Asset,
+  DebateProgress,
   BacktestRun,
   BoardRow,
   MarketQuote,
@@ -40,6 +41,7 @@ type WorkspaceValue = {
   analysis: Analysis | null;
   analysisError: string;
   analysisPending: boolean;
+  debateProgress: DebateProgress | null;
   journalAnalyses: Analysis[];
   paperTrades: PaperTrade[];
   paperCash: number | null;
@@ -58,7 +60,7 @@ type WorkspaceValue = {
   addAsset: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   selectAsset: (id: number) => Promise<void>;
   removeAsset: (id: number) => Promise<void>;
-  runDebate: () => Promise<void>;
+  runDebate: (restart?: boolean) => Promise<void>;
   runPaperTrade: () => Promise<void>;
   runBacktest: (days: number) => Promise<void>;
   refresh: () => Promise<void>;
@@ -88,6 +90,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisError, setAnalysisError] = useState("");
   const [analysisPending, setAnalysisPending] = useState(false);
+  const [debateProgress, setDebateProgress] = useState<DebateProgress | null>(null);
   const [journalAnalyses, setJournalAnalyses] = useState<Analysis[]>([]);
   const [paperTrades, setPaperTrades] = useState<PaperTrade[]>([]);
   const [paperCash, setPaperCash] = useState<number | null>(null);
@@ -162,23 +165,34 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (!selectedAsset) {
       setAnalysis(null);
       setAnalysisError("");
+      setDebateProgress(null);
       return;
     }
     try {
       const response = await fetchApi("/api/analysis/selected");
       if (response.status === 404) {
         setAnalysis(null);
-        setAnalysisError("");
-        return;
-      }
-      if (!response.ok) {
+      } else if (!response.ok) {
         setAnalysis(null);
         setAnalysisError(await readApiError(response, t("errors.analysisLoad")));
+      } else {
+        const body = (await response.json()) as Analysis;
+        setAnalysis(body);
+        setAnalysisError("");
+      }
+      const progress = await fetchApi("/api/analysis/selected/progress");
+      if (progress.status === 404) {
+        setDebateProgress(null);
         return;
       }
-      const body = (await response.json()) as Analysis;
-      setAnalysis(body);
-      setAnalysisError("");
+      if (!progress.ok) {
+        return;
+      }
+      const body = (await progress.json()) as DebateProgress;
+      setDebateProgress(body);
+      if (body.status === "failed" && body.error) {
+        setAnalysisError(body.error);
+      }
     } catch {
       setAnalysisError(t("errors.unreachable"));
     }
@@ -373,34 +387,46 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [refresh, fetchApi, t],
   );
 
-  const runDebate = useCallback(async () => {
-    if (!assets.some((asset) => asset.selected)) {
+  const runDebate = useCallback(async (restart = false) => {
+    const selectedAsset = assets.find((asset) => asset.selected);
+    if (!selectedAsset) {
       return;
     }
     setAnalysisPending(true);
     setAnalysisError("");
     setLatestPaperTrade(null);
     setPaperError("");
-    let saved = false;
     try {
-      const response = await fetchApi("/api/analysis/selected", { method: "POST" });
+      const response = await fetchApi(
+        `/api/analysis/selected${restart ? "?restart=true" : ""}`,
+        { method: "POST" },
+      );
       if (!response.ok) {
         setAnalysisError(await readApiError(response, t("errors.analysisRun")));
         return;
       }
-      const body = (await response.json()) as Analysis;
-      setAnalysis(body);
-      setAnalysisError("");
-      saved = true;
+      let body = (await response.json()) as DebateProgress;
+      setDebateProgress(body);
+      while (body.status === "running") {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        const next = await fetchApi("/api/analysis/selected/progress");
+        if (!next.ok) {
+          break;
+        }
+        body = (await next.json()) as DebateProgress;
+        setDebateProgress(body);
+      }
+      if (body.status === "failed") {
+        setAnalysisError(body.error || t("errors.analysisRun"));
+      }
     } catch {
       setAnalysisError(t("errors.unreachable"));
     } finally {
       setAnalysisPending(false);
     }
-    if (saved) {
-      await refreshJournal();
-    }
-  }, [assets, refreshJournal, fetchApi, t]);
+    await refreshAnalysis(selectedAsset);
+    await refreshJournal();
+  }, [assets, refreshAnalysis, refreshJournal, fetchApi, t]);
 
   const runPaperTrade = useCallback(async () => {
     if (!analysis) {
@@ -472,6 +498,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       analysis,
       analysisError,
       analysisPending,
+      debateProgress,
       journalAnalyses,
       paperTrades,
       paperCash,
@@ -509,6 +536,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       analysis,
       analysisError,
       analysisPending,
+      debateProgress,
       journalAnalyses,
       paperTrades,
       paperCash,

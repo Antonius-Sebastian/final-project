@@ -777,3 +777,19 @@ def session(user_id: UserId) -> UserOut:
     if row is None:
         raise HTTPException(status_code=401, detail="Sign in to continue.")
     return _user_out(row, byok_allowed=allowed)
+
+
+def user_language(user_id: int) -> str:
+    """Account language used for provider locale. Falls back to English."""
+    try:
+        with connect() as conn:
+            row = conn.execute(
+                "SELECT language FROM app_user WHERE id = %s",
+                (user_id,),
+            ).fetchone()
+    except psycopg.OperationalError:
+        return "en"
+    if row is None or not isinstance(row["language"], str):
+        return "en"
+    code = row["language"].strip().lower()
+    return code if code in {"en", "id", "ms"} else "en"

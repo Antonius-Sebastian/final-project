@@ -2,8 +2,8 @@
  * Dashboard and asset-detail view models.
  * Price, 24h change, sentiment, and headlines come from the board endpoint
  * for every watchlist asset. The selected asset still uses its own quote and
- * context calls, including on-chain. A backtest run is the only caller of
- * CoinGecko history. An empty or failed watchlist stays empty.
+ * context calls, including on-chain and daily-close indicators. The watchlist
+ * board does not fetch that history. An empty or failed watchlist stays empty.
  */
 
 import type {
@@ -65,6 +65,13 @@ export type OnChainView = {
   asOfLabel: string | null;
 };
 
+export type TechnicalView = {
+  return7: number | null;
+  return30: number | null;
+  distance7: number | null;
+  distance30: number | null;
+};
+
 export type DebateTurnView = {
   role: string;
   kind: string;
@@ -85,6 +92,9 @@ export type RecommendationView = {
   disclaimer: string;
   transcript: DebateTurnView[];
   createdLabel: string | null;
+  traderAction: string | null;
+  traderRationale: string | null;
+  context: Analysis["context"] | null;
 };
 
 export type PaperFillView = {
@@ -96,6 +106,7 @@ export type PaperFillView = {
   notionalUsd: number;
   status: string;
   when: string;
+  analysisId: string | null;
 };
 
 export type JournalEntryView = {
@@ -141,6 +152,9 @@ export type AssetSnapshot = {
   onchain: OnChainView | null;
   onchainError: string | null;
   onchainLoading: boolean;
+  technical: TechnicalView | null;
+  technicalError: string | null;
+  technicalLoading: boolean;
   recommendation: RecommendationView | null;
   recommendationError: string | null;
   recommendationLoading: boolean;
@@ -245,6 +259,9 @@ function recommendationFromAnalysis(
       content: turn.content,
     })),
     createdLabel: stamp(analysis.created_at, locale) || null,
+    traderAction: analysis.trader_action ?? null,
+    traderRationale: analysis.trader_rationale ?? null,
+    context: analysis.context ?? null,
   };
 }
 
@@ -273,6 +290,7 @@ export function fillFromTrade(trade: PaperTrade, locale = "en-US"): PaperFillVie
     notionalUsd: trade.notional_usd,
     status: trade.status,
     when: stamp(trade.created_at, locale) || "—",
+    analysisId: trade.analysis_id == null ? null : String(trade.analysis_id),
   };
 }
 
@@ -337,6 +355,9 @@ function fromListed(
     onchain: null,
     onchainError: null,
     onchainLoading: false,
+    technical: null,
+    technicalError: null,
+    technicalLoading: false,
     recommendation: latest ? recommendationFromAnalysis(latest, locale) : null,
     recommendationError: null,
     recommendationLoading: waitingOnJournal && !latest,
@@ -488,6 +509,17 @@ function fromWorkspace(
       ? context.onchain.error
       : slice.contextError || null,
     onchainLoading: !context && slice.contextPending,
+    technical:
+      context && !context.technical.error
+        ? {
+            return7: context.technical.return_7d_percent,
+            return30: context.technical.return_30d_percent,
+            distance7: context.technical.distance_sma7_percent,
+            distance30: context.technical.distance_sma30_percent,
+          }
+        : null,
+    technicalError: context ? context.technical.error : slice.contextError || null,
+    technicalLoading: !context && slice.contextPending,
     recommendation: recommendationSource
       ? recommendationFromAnalysis(recommendationSource, locale)
       : null,

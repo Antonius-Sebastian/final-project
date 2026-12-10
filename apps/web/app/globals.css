@@ -35,6 +35,7 @@
   --popover-foreground: #e8eaed;
   --primary: #6ea8fe;
   --primary-foreground: #0b1220;
+  --primary-ink: #6ea8fe;
   --secondary: #262a33;
   --secondary-foreground: #e8eaed;
   --muted: #262a33;
@@ -72,6 +73,7 @@
   --popover-foreground: #121418;
   --primary: #6ea8fe;
   --primary-foreground: #0b1220;
+  --primary-ink: #2458a6;
   --secondary: #d5dae1;
   --secondary-foreground: #121418;
   --muted: #d5dae1;
@@ -81,7 +83,7 @@
   --destructive: #c23d48;
   --border: #c5ccd4;
   --input: #c5ccd4;
-  --ring: #6ea8fe;
+  --ring: #2458a6;
   --bullish: #178a52;
   --bearish: #c23d48;
   --chart-1: #6ea8fe;
@@ -96,7 +98,7 @@
   --sidebar-accent: #d7e6ff;
   --sidebar-accent-foreground: #1a3358;
   --sidebar-border: #c5ccd4;
-  --sidebar-ring: #6ea8fe;
+  --sidebar-ring: #2458a6;
 }
 
 @theme inline {
@@ -128,6 +130,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
@@ -145,12 +148,38 @@
 }
 
 @layer base {
+  html {
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 1rem;
+    z-index: 50;
+    transform: translateY(-150%);
+    border-radius: var(--radius);
+    background: var(--primary);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--primary-foreground);
+    text-decoration: none;
+  }
+
+  .skip-link:focus {
+    transform: none;
+    outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+    outline-offset: 2px;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
 
   body {
     @apply bg-background text-foreground;
+    text-wrap: pretty;
     background-image:
       radial-gradient(
         ellipse 70% 45% at 8% -8%,

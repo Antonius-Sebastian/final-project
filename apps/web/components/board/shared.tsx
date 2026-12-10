@@ -195,7 +195,7 @@ export function AssetHeader({ snapshot }: { snapshot: AssetSnapshot }) {
     <header className="flex flex-col gap-4">
       <Link
         href="/"
-        className="w-fit text-sm font-medium text-primary no-underline transition-colors duration-150 hover:text-foreground"
+        className="w-fit text-sm font-medium text-primary-ink no-underline transition-colors duration-150 hover:text-foreground"
       >
         {t("asset.all")}
       </Link>
@@ -259,17 +259,21 @@ export function AssetActions({
   select?: boolean;
   showNote?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
+  const [confirmSymbol, setConfirmSymbol] = useState<string | null>(null);
   const {
     assets,
     selected,
     analysis,
     analysisPending,
     analysisError,
+    debateProgress,
     paperPending,
     paperError,
     backtestPending,
     backtestError,
+    latestPaperTrade,
     runDebate,
     runPaperTrade,
     runBacktest,
@@ -279,10 +283,29 @@ export function AssetActions({
     (item) => item.symbol.toUpperCase() === symbol.toUpperCase(),
   );
   const isSelected = selected?.symbol.toUpperCase() === symbol.toUpperCase();
+  const attempt =
+    debateProgress &&
+    debateProgress.symbol.toUpperCase() === symbol.toUpperCase() &&
+    debateProgress.status === "failed"
+      ? debateProgress
+      : null;
   const note = !isSelected
     ? t("common.selectFirst")
     : showPaper && !analysis
       ? t("common.debateFirst")
+      : null;
+  const recommendation = isSelected ? analysis?.recommendation : undefined;
+  const actionName = recommendation ? actionLabel(recommendation.action, t) : "";
+  const sizeLabel =
+    recommendation?.position_size_percent != null
+      ? formatPercent(recommendation.position_size_percent, locale)
+      : null;
+  const confirming =
+    confirmSymbol?.toUpperCase() === symbol.toUpperCase() && Boolean(recommendation);
+  const recordedHere =
+    latestPaperTrade &&
+    latestPaperTrade.symbol.toUpperCase() === symbol.toUpperCase()
+      ? latestPaperTrade
       : null;
 
   return (
@@ -293,27 +316,46 @@ export function AssetActions({
             {fill(t("common.select"), { symbol })}
           </Button>
         ) : null}
-        {showDebate ? (
+        {showDebate && attempt ? (
+          <>
+            <Button
+              type="button"
+              disabled={!isSelected || analysisPending}
+              onClick={() => void runDebate(false)}
+            >
+              {isSelected && analysisPending
+                ? t("common.runningDebate")
+                : t("common.continueDebate")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!isSelected || analysisPending}
+              onClick={() => void runDebate(true)}
+            >
+              {t("common.startOver")}
+            </Button>
+          </>
+        ) : null}
+        {showDebate && !attempt ? (
           <Button
             type="button"
             disabled={!isSelected || analysisPending}
-            onClick={() => void runDebate()}
+            onClick={() => void runDebate(false)}
           >
             {isSelected && analysisPending
               ? t("common.runningDebate")
               : t("common.runDebate")}
           </Button>
         ) : null}
-        {showPaper ? (
+        {showPaper && !confirming ? (
           <Button
             type="button"
             variant="outline"
             disabled={!isSelected || !analysis || paperPending}
-            onClick={() => void runPaperTrade()}
+            onClick={() => setConfirmSymbol(symbol)}
           >
-            {isSelected && paperPending
-              ? t("common.recording")
-              : t("common.record")}
+            {t("common.record")}
           </Button>
         ) : null}
         {showBacktest ? (
@@ -329,7 +371,51 @@ export function AssetActions({
           </Button>
         ) : null}
       </div>
-      {showNote && note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+      {showPaper && confirming && recommendation ? (
+        <div className="flex max-w-xl flex-col gap-2">
+          <p className="text-sm text-foreground">
+            {fill(
+              t(sizeLabel ? "common.recordConfirm" : "common.recordConfirmOpen"),
+              { action: actionName, size: sizeLabel ?? "", symbol },
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={paperPending}
+              onClick={() => {
+                void runPaperTrade().finally(() => setConfirmSymbol(null));
+              }}
+            >
+              {paperPending
+                ? t("common.recording")
+                : fill(t("common.recordDo"), { action: actionName })}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={paperPending}
+              onClick={() => setConfirmSymbol(null)}
+            >
+              {t("common.recordCancel")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {(showNote || showPaper) && note ? (
+        <p className="text-xs text-muted-foreground">{note}</p>
+      ) : null}
+      {isSelected && showPaper && recordedHere && !paperPending && !confirming ? (
+        <p role="status" className="max-w-xl text-sm text-foreground">
+          {fill(t("common.recorded"), {
+            action: actionLabel(recordedHere.action, t),
+            quantity: formatQuantity(recordedHere.quantity, locale),
+            symbol: recordedHere.symbol,
+            price: formatUsd(recordedHere.entry_price_usd, locale),
+            cash: formatUsd(recordedHere.cash_usd_after, locale),
+          })}
+        </p>
+      ) : null}
       {isSelected && showDebate && analysisError ? (
         <Alert variant="destructive">
           <AlertDescription>{analysisError}</AlertDescription>
@@ -412,6 +498,46 @@ export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
       </div>
       <div className="flex flex-col gap-3 border-t border-border p-4">
         <div>
+          <h3 className="font-heading text-sm font-semibold">{t("asset.technical")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t("asset.technicalLead")}</p>
+        </div>
+        {snapshot.technicalError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{snapshot.technicalError}</AlertDescription>
+          </Alert>
+        ) : snapshot.technicalLoading ? (
+          <Skeleton className="h-16 w-full" />
+        ) : (
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <TechStat
+              label={t("asset.return7")}
+              value={snapshot.technical?.return7 ?? null}
+              locale={locale}
+              empty={t("common.na")}
+            />
+            <TechStat
+              label={t("asset.return30")}
+              value={snapshot.technical?.return30 ?? null}
+              locale={locale}
+              empty={t("common.na")}
+            />
+            <TechStat
+              label={t("asset.sma7")}
+              value={snapshot.technical?.distance7 ?? null}
+              locale={locale}
+              empty={t("common.na")}
+            />
+            <TechStat
+              label={t("asset.sma30")}
+              value={snapshot.technical?.distance30 ?? null}
+              locale={locale}
+              empty={t("common.na")}
+            />
+          </dl>
+        )}
+      </div>
+      <div className="flex flex-col gap-3 border-t border-border p-4">
+        <div>
           <h3 className="font-heading text-sm font-semibold">{t("asset.news")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("asset.newsLead")}</p>
         </div>
@@ -456,6 +582,27 @@ export function BriefPanel({ snapshot }: { snapshot: AssetSnapshot }) {
   );
 }
 
+function TechStat({
+  label,
+  value,
+  locale,
+  empty,
+}: {
+  label: string;
+  value: number | null;
+  locale: string;
+  empty: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-heading text-xl font-semibold tabular-nums tracking-tight">
+        {value === null ? empty : formatPercent(value, locale)}
+      </dd>
+    </div>
+  );
+}
+
 export function HeadlineList({
   snapshot,
   limit,
@@ -496,7 +643,7 @@ export function HeadlineList({
               href={item.href}
               target="_blank"
               rel="noreferrer"
-              className="font-medium text-foreground no-underline underline-offset-4 transition-colors duration-150 hover:text-primary hover:underline"
+              className="font-medium text-foreground no-underline underline-offset-4 transition-colors duration-150 hover:text-primary-ink hover:underline"
             >
               {item.title}
             </a>
@@ -521,10 +668,36 @@ export function AnalysisPanel({
   showRun?: boolean;
 }) {
   const { t } = useI18n();
+  const { debateProgress } = useWorkspace();
+  const attempt =
+    debateProgress &&
+    debateProgress.symbol.toUpperCase() === snapshot.symbol.toUpperCase() &&
+    debateProgress.status !== "complete"
+      ? debateProgress
+      : null;
   return (
     <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 md:p-5">
       <p className="max-w-2xl text-sm text-muted-foreground">{t("asset.debateLead")}</p>
       {showRun ? <AssetActions symbol={snapshot.symbol} showDebate /> : null}
+      {attempt?.error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{attempt.error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {attempt && attempt.transcript.length > 0 ? (
+        <ol className="divide-y divide-border border-t border-border">
+          {attempt.transcript.map((turn, index) => (
+            <li key={`${turn.role}-${turn.kind}-${index}`} className="py-3">
+              <p className="mb-1 text-xs font-medium text-muted-foreground">
+                {roleLabel(turn.role, t)} · {kindLabel(turn.kind, t)}
+              </p>
+              <pre className="m-0 whitespace-pre-wrap font-sans text-sm leading-relaxed">
+                {turn.content}
+              </pre>
+            </li>
+          ))}
+        </ol>
+      ) : null}
       {snapshot.recommendationLoading ? (
         <div className="flex flex-col gap-2">
           <Skeleton className="h-6 w-40" />
@@ -545,6 +718,72 @@ export function AnalysisPanel({
   );
 }
 
+function DebateContextBlock({
+  context,
+}: {
+  context: RecommendationView["context"];
+}) {
+  const { t, language } = useI18n();
+  const locale = numberLocale(language);
+  if (!context) {
+    return (
+      <div className="flex flex-col gap-1">
+        <h3 className="font-heading text-base font-medium">{t("asset.dataUsed")}</h3>
+        <p className="text-sm text-muted-foreground">{t("asset.dataMissing")}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <h3 className="font-heading text-base font-medium">{t("asset.dataUsed")}</h3>
+      <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+        <p>
+          {context.price_usd === null
+            ? context.market_error || t("common.na")
+            : formatUsd(context.price_usd, locale)}
+          {context.change_24h_percent === null
+            ? ""
+            : ` · ${formatChange(context.change_24h_percent, locale)}`}
+        </p>
+        {context.votes_up_percent !== null ? (
+          <p>
+            {t("asset.up")} {formatPercent(context.votes_up_percent, locale)}
+            {" · "}
+            {t("asset.down")} {formatPercent(context.votes_down_percent ?? 0, locale)}
+          </p>
+        ) : context.sentiment_error ? (
+          <p>{context.sentiment_error}</p>
+        ) : null}
+        {context.headlines.map((item) => {
+          const when = item.published_at
+            ? new Date(item.published_at).toLocaleString(locale)
+            : "";
+          return (
+            <p key={`${item.title}-${item.published_at ?? ""}`}>
+              {item.title}
+              {item.source ? ` (${item.source})` : ""}
+              {when && !Number.isNaN(new Date(item.published_at ?? "").getTime())
+                ? ` · ${when}`
+                : ""}
+            </p>
+          );
+        })}
+        {context.news_error ? <p>{context.news_error}</p> : null}
+        {context.onchain.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        {context.onchain_error ? <p>{context.onchain_error}</p> : null}
+        {context.technical?.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        {context.technical_error && !context.technical?.length ? (
+          <p>{context.technical_error}</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function RecommendationBody({ recommendation }: { recommendation: RecommendationView }) {
   const { t, language } = useI18n();
   const locale = numberLocale(language);
@@ -552,10 +791,24 @@ function RecommendationBody({ recommendation }: { recommendation: Recommendation
     value === null ? t("common.na") : na(formatPercent(value, locale), t);
   return (
     <>
+      {recommendation.traderAction ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium">
+            {fill(t("asset.traderProposed"), {
+              action: actionLabel(recommendation.traderAction, t),
+            })}
+          </p>
+          {recommendation.traderRationale ? (
+            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+              {recommendation.traderRationale}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <ActionBadge action={recommendation.action} />
-          <span className="text-xs text-muted-foreground">{t("asset.latest")}</span>
+          <span className="text-xs text-muted-foreground">{t("asset.riskReview")}</span>
         </div>
         <p className="max-w-3xl text-base leading-relaxed">{recommendation.rationale}</p>
       </div>
@@ -574,6 +827,7 @@ function RecommendationBody({ recommendation }: { recommendation: Recommendation
           }
         />
       </div>
+      <p className="text-xs text-muted-foreground">{t("asset.stopRecorded")}</p>
       {recommendation.riskNotes ? (
         <p className="text-sm text-muted-foreground">
           {t("asset.riskNotes")} {recommendation.riskNotes}
@@ -588,6 +842,7 @@ function RecommendationBody({ recommendation }: { recommendation: Recommendation
         </div>
       </div>
       <p className="text-xs text-muted-foreground">{recommendation.disclaimer}</p>
+      <DebateContextBlock context={recommendation.context} />
       <div className="flex flex-col gap-3">
         <h3 className="font-heading text-base font-medium">{t("asset.transcript")}</h3>
         <ol className="divide-y divide-border border-t border-border">
@@ -773,6 +1028,9 @@ export function JournalPanel({ snapshot }: { snapshot: AssetSnapshot }) {
                 <span className="text-xs text-muted-foreground">{entry.when}</span>
               </div>
               <p className="text-sm leading-relaxed">{entry.rationale}</p>
+              {snapshot.fills.some((fillRow) => fillRow.analysisId === entry.id) ? (
+                <p className="text-xs text-muted-foreground">{t("asset.linkedTrade")}</p>
+              ) : null}
             </li>
           ))}
         </ul>

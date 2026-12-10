@@ -27,7 +27,9 @@ class NewsItem:
 
 
 class NewsConnector(Protocol):
-    def fetch_news(self, symbol: str, *, limit: int = 5) -> list[NewsItem]: ...
+    def fetch_news(
+        self, symbol: str, *, limit: int = 5, language: str = "en"
+    ) -> list[NewsItem]: ...
 
 
 class GoogleNewsRssConnector:
@@ -42,16 +44,24 @@ class GoogleNewsRssConnector:
         self._base_url = base_url
         self._timeout = timeout_seconds
 
-    def fetch_news(self, symbol: str, *, limit: int = 5) -> list[NewsItem]:
+    def fetch_news(
+        self, symbol: str, *, limit: int = 5, language: str = "en"
+    ) -> list[NewsItem]:
         key = symbol.strip().upper()
         if not key:
             raise NewsLookupError("Symbol is required.")
+        locales = {
+            "en": ("en-US", "US", "US:en"),
+            "id": ("id", "ID", "ID:id"),
+            "ms": ("ms", "MY", "MY:ms"),
+        }
+        hl, gl, ceid = locales.get(language, locales["en"])
         params = urllib.parse.urlencode(
             {
                 "q": f"{key} cryptocurrency",
-                "hl": "en-US",
-                "gl": "US",
-                "ceid": "US:en",
+                "hl": hl,
+                "gl": gl,
+                "ceid": ceid,
             }
         )
         root = self._get_rss(f"{self._base_url}?{params}")

@@ -23,7 +23,9 @@ from api.connectors.price import PriceQuote, default_price_connector
 from api.connectors.sentiment import SentimentSnapshot, default_sentiment_connector
 from api.llm import LlmError, default_llm_client
 from api.main import app
+from api.technical import reset_history_connector, set_history_connector
 from tests.accounts import prepare_signed_in
+from tests.fakes import QuietHistory
 
 client = TestClient(app)
 
@@ -54,7 +56,9 @@ class FixedPrice:
 
 
 class FixedNews:
-    def fetch_news(self, symbol: str, *, limit: int = 5) -> list[NewsItem]:
+    def fetch_news(
+        self, symbol: str, *, limit: int = 5, language: str = "en"
+    ) -> list[NewsItem]:
         return [
             NewsItem(
                 title=f"{symbol} headline",
@@ -125,6 +129,7 @@ def reset_state() -> None:
     set_analysis_news_connector(default_news_connector)
     set_analysis_sentiment_connector(default_sentiment_connector)
     set_analysis_onchain_connector(FixedOnChain())
+    set_history_connector(QuietHistory())
     reset_latest_analysis()
     yield
     set_llm_client(default_llm_client)
@@ -132,6 +137,7 @@ def reset_state() -> None:
     set_analysis_news_connector(default_news_connector)
     set_analysis_sentiment_connector(default_sentiment_connector)
     set_analysis_onchain_connector(default_onchain_connector)
+    reset_history_connector()
     reset_latest_analysis()
 
 
@@ -144,8 +150,10 @@ def test_run_analysis_returns_transcript_and_recommendation() -> None:
     set_analysis_news_connector(FixedNews())
     set_analysis_sentiment_connector(FixedSentiment())
 
-    response = client.post("/analysis/selected")
-    assert response.status_code == 201
+    started = client.post("/analysis/selected")
+    assert started.status_code == 202
+    response = client.get("/analysis/selected")
+    assert response.status_code == 200
     body = response.json()
     assert body["symbol"] == "BTC"
     assert body["rounds"] == 1
@@ -169,9 +177,14 @@ def test_run_analysis_returns_transcript_and_recommendation() -> None:
     assert body["recommendation"]["bullish_points"] == ["Demand remains firm"]
     assert body["recommendation"]["bearish_points"] == ["Liquidity looks thin"]
     assert body["recommendation"]["position_size_percent"] == 0
+    assert body["trader_action"] == "hold"
+    assert body["context"]["price_usd"] == 100.0
+    assert body["context"]["headlines"][0]["source"] == "Example"
     assert "Not financial advice" in body["recommendation"]["disclaimer"]
     assert len(llm.calls) == 6
     assert "BTC" in llm.calls[0][1]
+    assert "Technical:" in llm.calls[0][1]
+    assert "Example" in llm.calls[0][1]
 
     cached = client.get("/analysis/selected")
     assert cached.status_code == 200
@@ -200,9 +213,12 @@ def test_analysis_surfaces_missing_llm_key() -> None:
     set_analysis_news_connector(FixedNews())
     set_analysis_sentiment_connector(FixedSentiment())
 
-    response = client.post("/analysis/selected")
-    assert response.status_code == 503
-    assert "LLM_API_KEY" in response.json()["detail"]
+    started = client.post("/analysis/selected")
+    assert started.status_code == 202
+    progress = client.get("/analysis/selected/progress")
+    assert progress.status_code == 200
+    assert progress.json()["status"] == "failed"
+    assert "LLM_API_KEY" in progress.json()["error"]
 
 
 def test_analysis_runs_when_onchain_fails() -> None:
@@ -217,10 +233,41 @@ def test_analysis_runs_when_onchain_fails() -> None:
         FixedOnChain(error=OnChainLookupError("on-chain down"))
     )
 
-    response = client.post("/analysis/selected")
-    assert response.status_code == 201
+    started = client.post("/analysis/selected")
+    assert started.status_code == 202
+    response = client.get("/analysis/selected")
+    assert response.status_code == 200
     assert response.json()["recommendation"]["action"] == "hold"
     assert "On-chain unavailable: on-chain down" in llm.calls[0][1]
+
+
+def test_position_size_above_100_is_constrained() -> None:
+    asset = client.post("/watchlist", json={"symbol": "BTC"}).json()
+    client.post(f"/watchlist/{asset['id']}/select")
+    replies = _scripted_replies()
+    replies[-1] = json.dumps(
+        {
+            "action": "buy",
+            "rationale": "Risk wanted more than the cash.",
+            "position_size_percent": 150,
+            "stop_loss_percent": 5,
+            "take_profit_percent": 10,
+            "risk_to_reward": 2,
+            "risk_notes": "Oversized.",
+        }
+    )
+    set_llm_client(ScriptedLlm(replies))
+    set_analysis_price_connector(FixedPrice())
+    set_analysis_news_connector(FixedNews())
+    set_analysis_sentiment_connector(FixedSentiment())
+
+    started = client.post("/analysis/selected")
+    assert started.status_code == 202
+    response = client.get("/analysis/selected")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["recommendation"]["position_size_percent"] == 100
+    assert "constrained to 100%" in body["recommendation"]["risk_notes"]
 
 
 def test_get_analysis_mismatched_selection() -> None:
@@ -231,9 +278,44 @@ def test_get_analysis_mismatched_selection() -> None:
     set_analysis_price_connector(FixedPrice())
     set_analysis_news_connector(FixedNews())
     set_analysis_sentiment_connector(FixedSentiment())
-    assert client.post("/analysis/selected").status_code == 201
+    assert client.post("/analysis/selected").status_code == 202
 
     client.post(f"/watchlist/{second['id']}/select")
     response = client.get("/analysis/selected")
     assert response.status_code == 404
     assert "ETH" in response.json()["detail"]
+
+
+def test_failed_debate_resumes_without_repeating_finished_turns() -> None:
+    asset = client.post("/watchlist", json={"symbol": "BTC"}).json()
+    client.post(f"/watchlist/{asset['id']}/select")
+    set_analysis_price_connector(FixedPrice())
+    set_analysis_news_connector(FixedNews())
+    set_analysis_sentiment_connector(FixedSentiment())
+    replies = _scripted_replies()
+
+    class PauseAfter:
+        def __init__(self) -> None:
+            self._replies = list(replies[:2])
+
+        def complete(self, *, system: str, user: str) -> str:
+            if not self._replies:
+                raise LlmError("model paused")
+            return self._replies.pop(0)
+
+    set_llm_client(PauseAfter())
+    started = client.post("/analysis/selected")
+    assert started.status_code == 202
+    progress = client.get("/analysis/selected/progress")
+    assert progress.status_code == 200
+    assert progress.json()["status"] == "failed"
+    assert len(progress.json()["transcript"]) == 2
+    assert "model paused" in progress.json()["error"]
+
+    set_llm_client(ScriptedLlm(replies[2:]))
+    resumed = client.post("/analysis/selected")
+    assert resumed.status_code == 202
+    completed = client.get("/analysis/selected")
+    assert completed.status_code == 200
+    assert completed.json()["recommendation"]["action"] == "hold"
+    assert len(completed.json()["transcript"]) == 6

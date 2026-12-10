@@ -8,7 +8,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from api.analysis import get_latest_analysis
+from api.analysis import load_stored_analysis
 from api.auth import UserId
 from api.connectors.price import (
     PriceConnector,
@@ -16,7 +16,7 @@ from api.connectors.price import (
     default_price_connector,
 )
 from api.db import connect
-from api.debate import DISCLAIMER, Recommendation
+from api.debate import DISCLAIMER
 from api.gates import live_price
 
 router = APIRouter(tags=["paper-trades"])
@@ -46,6 +46,7 @@ class PaperTradeOut(BaseModel):
     status: str
     cash_usd_after: float
     disclaimer: str
+    analysis_id: int | None = None
     created_at: datetime
 
 
@@ -78,10 +79,10 @@ def _selected_symbol(user_id: int) -> str:
     return str(row["symbol"])
 
 
-def _position_size_percent(rec: Recommendation) -> float:
-    if rec.position_size_percent is None:
+def _position_size_percent(size: float | None) -> float:
+    if size is None:
         return DEFAULT_POSITION_SIZE_PERCENT
-    return float(rec.position_size_percent)
+    return float(size)
 
 
 def _open_quantity(conn: psycopg.Connection, user_id: int, symbol: str) -> float:
@@ -152,6 +153,7 @@ def _row_to_out(row: dict, cash_usd_after: float) -> PaperTradeOut:
         status=row["status"],
         cash_usd_after=cash_usd_after,
         disclaimer=row["disclaimer"],
+        analysis_id=row.get("analysis_id"),
         created_at=row["created_at"],
     )
 
@@ -166,7 +168,8 @@ def list_paper_trades(user_id: UserId) -> PaperTradeListOut:
                 SELECT
                     id, symbol, action, entry_price_usd, position_size_percent,
                     quantity, notional_usd, stop_loss_percent, take_profit_percent,
-                    recommendation_rationale, status, disclaimer, created_at
+                    recommendation_rationale, status, disclaimer, analysis_id,
+                    created_at
                 FROM paper_trade
                 WHERE user_id = %s
                 ORDER BY id DESC
@@ -188,19 +191,11 @@ def list_paper_trades(user_id: UserId) -> PaperTradeListOut:
 @router.post("/paper-trades/selected", status_code=201)
 def run_selected_paper_trade(user_id: UserId) -> PaperTradeOut:
     selected = _selected_symbol(user_id).upper()
-    latest = get_latest_analysis(user_id)
+    latest = load_stored_analysis(user_id, selected)
     if latest is None:
         raise HTTPException(
             status_code=404,
-            detail="No analysis has been run yet. Run a debate first.",
-        )
-    if latest.symbol != selected:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                f"Latest analysis is for {latest.symbol}, but {selected} "
-                "is selected. Run a new debate."
-            ),
+            detail=f"No completed analysis for {selected}. Run a debate first.",
         )
 
     try:
@@ -208,12 +203,11 @@ def run_selected_paper_trade(user_id: UserId) -> PaperTradeOut:
     except PriceLookupError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
 
-    rec = latest.recommendation
-    size_percent = _position_size_percent(rec)
-    if size_percent < 0:
+    size_percent = _position_size_percent(latest.position_size_percent)
+    if size_percent < 0 or size_percent > 100:
         raise HTTPException(
             status_code=400,
-            detail="Position size percent cannot be negative.",
+            detail="Position size must be between 0 and 100. Run the debate again.",
         )
 
     entry_price = float(quote.price_usd)
@@ -226,7 +220,7 @@ def run_selected_paper_trade(user_id: UserId) -> PaperTradeOut:
     try:
         with connect() as conn:
             cash = _account_cash(conn, user_id)
-            action = rec.action
+            action = latest.action
             quantity = 0.0
             notional = 0.0
             status = "skipped"
@@ -270,17 +264,18 @@ def run_selected_paper_trade(user_id: UserId) -> PaperTradeOut:
                 INSERT INTO paper_trade (
                     user_id, symbol, action, entry_price_usd, position_size_percent,
                     quantity, notional_usd, stop_loss_percent, take_profit_percent,
-                    recommendation_rationale, status, disclaimer
+                    recommendation_rationale, status, disclaimer, analysis_id
                 )
                 VALUES (
                     %s, %s, %s, %s, %s,
                     %s, %s, %s, %s,
-                    %s, %s, %s
+                    %s, %s, %s, %s
                 )
                 RETURNING
                     id, symbol, action, entry_price_usd, position_size_percent,
                     quantity, notional_usd, stop_loss_percent, take_profit_percent,
-                    recommendation_rationale, status, disclaimer, created_at
+                    recommendation_rationale, status, disclaimer, analysis_id,
+                    created_at
                 """,
                 (
                     user_id,
@@ -290,11 +285,12 @@ def run_selected_paper_trade(user_id: UserId) -> PaperTradeOut:
                     size_percent,
                     quantity,
                     notional,
-                    rec.stop_loss_percent,
-                    rec.take_profit_percent,
-                    rec.rationale,
+                    latest.stop_loss_percent,
+                    latest.take_profit_percent,
+                    latest.rationale,
                     status,
                     DISCLAIMER,
+                    latest.id,
                 ),
             ).fetchone()
             conn.commit()

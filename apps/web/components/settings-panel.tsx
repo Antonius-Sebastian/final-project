@@ -32,7 +32,7 @@ export function SettingsScreen() {
         <p id="language-note" className="text-sm text-muted-foreground">
           {t("settings.languageHint")}
         </p>
-        <LanguageSelect labelledBy="language-heading" />
+        <LanguageSelect labelledBy="language-heading" align="start" />
       </section>
       <PasswordForm changePassword={changePassword} />
       <ByokForm user={user} onUser={replaceUser} />

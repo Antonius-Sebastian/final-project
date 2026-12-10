@@ -30,9 +30,10 @@ def get_journal(user_id: UserId) -> JournalOut:
                     id, symbol, rounds, transcript,
                     action, rationale, bullish_points, bearish_points,
                     position_size_percent, stop_loss_percent, take_profit_percent,
-                    risk_to_reward, risk_notes, disclaimer, created_at
+                    risk_to_reward, risk_notes, disclaimer,
+                    context, trader_action, trader_rationale, created_at
                 FROM analysis_run
-                WHERE user_id = %s
+                WHERE user_id = %s AND status = 'complete'
                 ORDER BY id DESC
                 """,
                 (user_id,),

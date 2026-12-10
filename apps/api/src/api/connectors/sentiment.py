@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
+from api.connectors.coingecko import select_coin_id
 from api.net import open_bytes
 
 
@@ -77,16 +78,11 @@ class CoinGeckoSentimentConnector:
         coins = payload.get("coins")
         if not isinstance(coins, list):
             raise SentimentLookupError(f"Could not search for {key}.")
-        for coin in coins:
-            if (
-                isinstance(coin, dict)
-                and str(coin.get("symbol", "")).upper() == key
-                and coin.get("id")
-            ):
-                coin_id = str(coin["id"])
-                self._coin_ids[key] = coin_id
-                return coin_id
-        raise SentimentLookupError(f"No market listing found for {key}.")
+        coin_id = select_coin_id(coins, key)
+        if coin_id is None:
+            raise SentimentLookupError(f"No market listing found for {key}.")
+        self._coin_ids[key] = coin_id
+        return coin_id
 
     def _parse_as_of(self, value: object) -> datetime:
         if isinstance(value, str) and value:

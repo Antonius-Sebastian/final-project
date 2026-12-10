@@ -108,10 +108,10 @@ export function Dashboard() {
             </EmptyHeader>
           </Empty>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
+          <div className="md:overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm md:min-w-[56rem]">
               <caption className="sr-only">{t("dash.assets")}</caption>
-              <thead className="text-xs text-muted-foreground">
+              <thead className="text-xs text-muted-foreground max-md:hidden">
                 <tr className="border-b border-border">
                   <th scope="col" className="px-4 py-3 font-medium">
                     {t("dash.symbol")}
@@ -162,6 +162,13 @@ export function Dashboard() {
   );
 }
 
+const fieldClass =
+  "px-4 py-3 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3 max-md:px-0 max-md:py-1";
+
+function FieldLabel({ children }: { children: string }) {
+  return <span className="shrink-0 text-muted-foreground md:hidden">{children}</span>;
+}
+
 function cellProblem(value: string | null, shared: string): string | null {
   if (!value || (shared && value === shared)) {
     return null;
@@ -194,14 +201,14 @@ function AssetRow({
   return (
     <tr
       className={cn(
-        "border-b border-border transition-colors duration-150 last:border-b-0",
+        "border-b border-border transition-colors duration-150 last:border-b-0 max-md:grid max-md:gap-1 max-md:px-4 max-md:py-4",
         selected ? "bg-primary/10" : "hover:bg-accent",
       )}
     >
-      <th scope="row" className="px-4 py-3 font-medium">
+      <th scope="row" className="px-4 py-3 font-medium max-md:px-0 max-md:py-0">
         <Link
           href={`/assets/${row.symbol.toLowerCase()}`}
-          className="text-foreground no-underline transition-colors duration-150 hover:text-primary"
+          className="text-foreground no-underline transition-colors duration-150 hover:text-primary-ink"
         >
           {row.symbol}
         </Link>
@@ -209,61 +216,73 @@ function AssetRow({
           {row.name}
         </span>
       </th>
-      <td className="px-4 py-3 tabular-nums">
-        {row.quoteLoading ? (
-          <Skeleton className="h-4 w-16" />
-        ) : priceError ? (
-          <span className="text-xs text-destructive">{priceError}</span>
-        ) : row.quote ? (
-          formatUsd(row.quote.priceUsd, locale)
-        ) : (
-          t("dash.noPrice")
-        )}
+      <td className={fieldClass}>
+        <FieldLabel>{t("dash.price")}</FieldLabel>
+        <span className="tabular-nums">
+          {row.quoteLoading ? (
+            <Skeleton className="h-4 w-16" />
+          ) : priceError ? (
+            <span className="text-xs text-destructive">{priceError}</span>
+          ) : row.quote ? (
+            formatUsd(row.quote.priceUsd, locale)
+          ) : (
+            t("dash.noPrice")
+          )}
+        </span>
       </td>
-      <td
-        className={cn(
-          "px-4 py-3 tabular-nums",
-          changeClass(row.quote?.change24hPercent),
-        )}
-      >
-        {row.quote ? shown(formatChange(row.quote.change24hPercent, locale)) : "—"}
+      <td className={cn(fieldClass, changeClass(row.quote?.change24hPercent))}>
+        <FieldLabel>{t("dash.day")}</FieldLabel>
+        <span className="tabular-nums">
+          {row.quote ? shown(formatChange(row.quote.change24hPercent, locale)) : "—"}
+        </span>
       </td>
-      <td className="px-4 py-3 tabular-nums">
-        {row.sentimentLoading ? (
-          t("dash.loadingSentiment")
-        ) : sentimentError ? (
-          <span className="text-xs text-destructive">{sentimentError}</span>
-        ) : row.sentiment ? (
-          `${shown(formatPercent(row.sentiment.upPercent, locale))} ${t("dash.up")}`
-        ) : (
-          t("dash.noSentiment")
-        )}
+      <td className={fieldClass}>
+        <FieldLabel>{t("dash.sentiment")}</FieldLabel>
+        <span className="text-right tabular-nums">
+          {row.sentimentLoading ? (
+            t("dash.loadingSentiment")
+          ) : sentimentError ? (
+            <span className="text-xs text-destructive">{sentimentError}</span>
+          ) : row.sentiment ? (
+            `${shown(formatPercent(row.sentiment.upPercent, locale))} ${t("dash.up")}`
+          ) : (
+            t("dash.noSentiment")
+          )}
+        </span>
       </td>
-      <td className="max-w-xs px-4 py-3">
-        {row.headlinesLoading ? (
-          t("dash.loading")
-        ) : headlineError ? (
-          <span className="text-xs text-destructive">{headlineError}</span>
-        ) : headline ? (
-          <span className="line-clamp-2">{headline}</span>
-        ) : (
-          "—"
-        )}
+      <td className={cn(fieldClass, "md:max-w-xs")}>
+        <FieldLabel>{t("dash.headline")}</FieldLabel>
+        <span className="md:line-clamp-2">
+          {row.headlinesLoading ? (
+            t("dash.loading")
+          ) : headlineError ? (
+            <span className="text-xs text-destructive">{headlineError}</span>
+          ) : headline ? (
+            headline
+          ) : (
+            "—"
+          )}
+        </span>
       </td>
-      <td className="px-4 py-3">
-        {row.recommendation ? actionLabel(row.recommendation.action, t) : t("dash.none")}
+      <td className={fieldClass}>
+        <FieldLabel>{t("dash.action")}</FieldLabel>
+        <span>{row.recommendation ? actionLabel(row.recommendation.action, t) : t("dash.none")}</span>
       </td>
-      <td className="px-4 py-3 tabular-nums">
-        {row.positionLoading
-          ? t("dash.loading")
-          : positionLabel(row.positionQuantity, row.symbol, "—", locale)}
+      <td className={fieldClass}>
+        <FieldLabel>{t("dash.position")}</FieldLabel>
+        <span className="tabular-nums">
+          {row.positionLoading
+            ? t("dash.loading")
+            : positionLabel(row.positionQuantity, row.symbol, "—", locale)}
+        </span>
       </td>
-      <td className="px-4 py-3 text-right">
+      <td className="px-4 py-3 text-right max-md:px-0 max-md:pt-2 max-md:text-left">
         {assetId !== undefined ? (
           <Button
             type="button"
             variant="destructive"
             size="sm"
+            className="max-md:min-h-11"
             onClick={() => void onRemove(assetId)}
           >
             {t("dash.remove")}

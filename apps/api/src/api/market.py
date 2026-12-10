@@ -4,7 +4,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from api.auth import UserId
+from api.auth import UserId, user_language
 from api.connectors.news import NewsItem, NewsLookupError
 from api.connectors.price import (
     PriceConnector,
@@ -133,6 +133,7 @@ def watchlist_board(user_id: UserId) -> BoardOut:
         price = live_price(_price_connector)
         news = live_news(news_connector())
         sentiment = live_sentiment(sentiment_connector())
+        language = user_language(user_id)
     except psycopg.OperationalError:
         raise HTTPException(
             status_code=503,
@@ -166,7 +167,10 @@ def watchlist_board(user_id: UserId) -> BoardOut:
         headlines: list[BoardHeadlineOut] = []
         headlines_error = None
         try:
-            headlines = [_headline(item) for item in news.fetch_news(symbol, limit=3)]
+            headlines = [
+                _headline(item)
+                for item in news.fetch_news(symbol, limit=3, language=language)
+            ]
         except NewsLookupError as exc:
             headlines_error = str(exc)
         rows.append(

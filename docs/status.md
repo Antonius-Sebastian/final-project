@@ -27,6 +27,7 @@ New features are welcome when they fit this project: multi-agent paper-trading d
 - [x] Main content. The dashboard is a watchlist table: price, 24-hour change, sentiment, headline, recommendation, and paper position. Journal and the paper account use the same kind of table. Empty lists stay empty. There is no Sample or Live badge.
 - [x] Sidebar. Links are grouped and use one icon weight. The wide-screen sidebar closes and stays closed in this browser. The narrow-screen drawer still closes.
 - [x] Impeccable pass for that UI, keeping Graphite Night, shadcn/ui, and Motion. `DESIGN.md` records the landing page, the closable sidebar, and the table layout.
+- [x] `README.md` at the repository root, with setup and the commands to run the local application.
 
 ## Already true
 
@@ -39,3 +40,4 @@ Not current work. Do not treat these as the next implementation slice.
 
 - [ ] Secret management beyond local `.env`. Keys stay off git and off the client. CI does not need real API keys (see Done).
 - [ ] Production deploy. Not set up. `main` is the shared line for this working local app.
+- [ ] Super-user control of the debate round count. The model, server LLM key, base URL, bring-your-own-key, and connector switches already live at `/admin`. Empty admin LLM fields still fall back to `LLM_MODEL`, `LLM_API_KEY`, and `LLM_BASE_URL`. Making those admin fields the source when they are cleared, plus starting cash, the default 5% position size, and the backtest windows, stays later. `DATABASE_URL`, `SESSION_COOKIE_SECURE`, and `SUPERUSER_EMAIL` stay environment variables.

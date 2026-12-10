@@ -4,7 +4,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from api.auth import UserId
+from api.auth import UserId, user_language
 from api.connectors.news import (
     NewsConnector,
     NewsLookupError,
@@ -15,19 +15,26 @@ from api.connectors.onchain import (
     OnChainLookupError,
     default_onchain_connector,
 )
+from api.connectors.price import (
+    PriceConnector,
+    PriceLookupError,
+    default_price_connector,
+)
 from api.connectors.sentiment import (
     SentimentConnector,
     SentimentLookupError,
     default_sentiment_connector,
 )
 from api.db import connect
-from api.gates import live_news, live_onchain, live_sentiment
+from api.gates import live_news, live_onchain, live_price, live_sentiment
+from api.technical import TechnicalSnapshot, load_technical
 
 router = APIRouter(tags=["context"])
 
 _news_connector: NewsConnector = default_news_connector
 _sentiment_connector: SentimentConnector = default_sentiment_connector
 _onchain_connector: OnChainConnector = default_onchain_connector
+_price_connector: PriceConnector = default_price_connector
 
 
 def set_news_connector(connector: NewsConnector) -> None:
@@ -43,6 +50,11 @@ def set_sentiment_connector(connector: SentimentConnector) -> None:
 def set_onchain_connector(connector: OnChainConnector) -> None:
     global _onchain_connector
     _onchain_connector = connector
+
+
+def set_context_price_connector(connector: PriceConnector) -> None:
+    global _price_connector
+    _price_connector = connector
 
 
 def news_connector() -> NewsConnector:
@@ -83,11 +95,30 @@ class OnChainSectionOut(BaseModel):
     error: str | None
 
 
+class TechnicalSectionOut(BaseModel):
+    return_7d_percent: float | None
+    return_30d_percent: float | None
+    distance_sma7_percent: float | None
+    distance_sma30_percent: float | None
+    error: str | None
+
+
 class SelectedContextOut(BaseModel):
     symbol: str
     news: NewsSectionOut
     sentiment: SentimentSectionOut
     onchain: OnChainSectionOut
+    technical: TechnicalSectionOut
+
+
+def _technical_out(snapshot: TechnicalSnapshot) -> TechnicalSectionOut:
+    return TechnicalSectionOut(
+        return_7d_percent=snapshot.return_7d_percent,
+        return_30d_percent=snapshot.return_30d_percent,
+        distance_sma7_percent=snapshot.distance_sma7_percent,
+        distance_sma30_percent=snapshot.distance_sma30_percent,
+        error=snapshot.error,
+    )
 
 
 def _selected_symbol(user_id: int) -> str:
@@ -121,7 +152,8 @@ def selected_context(user_id: UserId) -> SelectedContextOut:
     news_items: list[NewsItemOut] = []
     news_error: str | None = None
     try:
-        for item in live_news(_news_connector).fetch_news(symbol):
+        language = user_language(user_id)
+        for item in live_news(_news_connector).fetch_news(symbol, language=language):
             news_items.append(
                 NewsItemOut(
                     title=item.title,
@@ -169,9 +201,16 @@ def selected_context(user_id: UserId) -> SelectedContextOut:
     except OnChainLookupError as exc:
         onchain = OnChainSectionOut(metrics=[], as_of=None, error=str(exc))
 
+    spot: float | None = None
+    try:
+        spot = live_price(_price_connector).fetch_quote(symbol).price_usd
+    except PriceLookupError:
+        spot = None
+
     return SelectedContextOut(
         symbol=symbol.upper(),
         news=NewsSectionOut(items=news_items, error=news_error),
         sentiment=sentiment,
         onchain=onchain,
+        technical=_technical_out(load_technical(symbol, spot)),
     )

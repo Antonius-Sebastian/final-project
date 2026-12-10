@@ -48,7 +48,7 @@ const NAV: {
     label: "shell.dashboard",
     icon: LayoutDashboardIcon,
     group: "work",
-    current: (pathname) => pathname === "/" || pathname.startsWith("/assets"),
+    current: (pathname) => pathname === "/",
   },
   {
     href: "/journal",
@@ -164,6 +164,7 @@ function PublicFrame({
 }) {
   return (
     <div className="relative min-h-svh">
+      <SkipLink />
       <div
         className={cn(
           "mx-auto flex w-full flex-col px-4 py-8 md:px-6 md:py-12",
@@ -180,11 +181,11 @@ function PublicFrame({
           <div className="min-w-0">
             <Link
               href="/"
-              className="font-heading text-2xl font-semibold tracking-tight text-foreground no-underline transition-colors duration-150 hover:text-primary"
+              className="font-heading text-2xl font-semibold tracking-tight text-foreground no-underline transition-colors duration-150 hover:text-primary-ink"
             >
               Analysis Room
             </Link>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               <SimulationLine />
             </p>
           </div>
@@ -193,7 +194,7 @@ function PublicFrame({
             <ColorModeToggle />
           </div>
         </header>
-        {children}
+        <main id="main">{children}</main>
       </div>
     </div>
   );
@@ -209,32 +210,19 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-svh">
+      <SkipLink />
       {desktopOpen ? (
         <aside
           data-app-sidebar
           className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex"
         >
-          <div className="flex items-start justify-between gap-2 px-4 pt-5 pb-4">
-            <div className="min-w-0">
-              <Link
-                href="/"
-                className="font-heading text-xl font-semibold tracking-tight text-sidebar-foreground no-underline transition-colors duration-150 hover:text-primary"
-              >
-                Analysis Room
-              </Link>
-              <p className="mt-1 text-xs text-muted-foreground">
-                <SimulationLine />
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={closeLabel}
-              onClick={() => setDesktopOpen(false)}
-            >
-              <PanelLeftCloseIcon />
-            </Button>
+          <div className="px-4 pt-5 pb-4">
+            <p className="font-heading text-xl font-semibold tracking-tight text-sidebar-foreground">
+              Analysis Room
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              <SimulationLine />
+            </p>
           </div>
           <div className="flex-1 overflow-y-auto px-3 pb-4">
             <AppNav pathname={pathname} />
@@ -247,7 +235,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
             type="button"
             variant="outline"
             size="icon"
-            className="md:hidden"
+            className="min-h-11 min-w-11 md:hidden"
             aria-label={openLabel}
             aria-expanded={sheetOpen}
             onClick={() => setSheetOpen(true)}
@@ -258,7 +246,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
             type="button"
             variant="outline"
             size="icon"
-            className="hidden md:inline-flex"
+            className="hidden min-h-11 min-w-11 md:inline-flex"
             aria-label={desktopOpen ? closeLabel : openLabel}
             aria-expanded={desktopOpen}
             onClick={() => setDesktopOpen(!desktopOpen)}
@@ -282,9 +270,10 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent
             side="left"
+            closeLabel={t("shell.dismiss")}
             className="w-72 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
           >
-            <SheetHeader className="border-b border-sidebar-border pr-10">
+            <SheetHeader className="border-b border-sidebar-border pr-14">
               <SheetTitle>Analysis Room</SheetTitle>
               <SheetDescription>
                 <SimulationLine />
@@ -300,7 +289,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
             <AlertDescription>{logoutError}</AlertDescription>
           </Alert>
         ) : null}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}
         </main>
       </div>
@@ -340,6 +329,18 @@ function AccountControls({ onError }: { onError: (message: string) => void }) {
       </Button>
       <ColorModeToggle />
     </>
+  );
+}
+
+function SkipLink() {
+  const { t } = useI18n();
+  return (
+    <a
+      href="#main"
+      className="skip-link"
+    >
+      {t("shell.skip")}
+    </a>
   );
 }
 

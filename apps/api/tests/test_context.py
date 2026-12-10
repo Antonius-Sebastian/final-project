@@ -10,18 +10,22 @@ from api.connectors.onchain import (
     OnChainSnapshot,
     default_onchain_connector,
 )
+from api.connectors.price import default_price_connector
 from api.connectors.sentiment import (
     SentimentLookupError,
     SentimentSnapshot,
     default_sentiment_connector,
 )
 from api.context import (
+    set_context_price_connector,
     set_news_connector,
     set_onchain_connector,
     set_sentiment_connector,
 )
 from api.main import app
+from api.technical import reset_history_connector, set_history_connector
 from tests.accounts import prepare_signed_in
+from tests.fakes import QuietHistory, QuietPrice
 
 client = TestClient(app)
 
@@ -34,7 +38,9 @@ class FixedNewsConnector:
         self._error = error
         self.calls: list[str] = []
 
-    def fetch_news(self, symbol: str, *, limit: int = 5) -> list[NewsItem]:
+    def fetch_news(
+        self, symbol: str, *, limit: int = 5, language: str = "en"
+    ) -> list[NewsItem]:
         self.calls.append(symbol)
         if self._error is not None:
             raise self._error
@@ -94,10 +100,14 @@ def empty_watchlist_and_reset_connectors() -> None:
     set_news_connector(default_news_connector)
     set_sentiment_connector(default_sentiment_connector)
     set_onchain_connector(FixedOnChainConnector(_ONCHAIN))
+    set_context_price_connector(QuietPrice())
+    set_history_connector(QuietHistory())
     yield
     set_news_connector(default_news_connector)
     set_sentiment_connector(default_sentiment_connector)
     set_onchain_connector(default_onchain_connector)
+    set_context_price_connector(default_price_connector)
+    reset_history_connector()
 
 
 def test_selected_context_returns_news_and_sentiment() -> None:

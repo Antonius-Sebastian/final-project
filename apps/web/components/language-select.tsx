@@ -4,7 +4,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { useI18n } from "@/lib/i18n";
-import type { Language } from "@/lib/messages";
+import { fill, type Language } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 const OPTIONS: { value: Language; label: string }[] = [
@@ -16,9 +16,11 @@ const OPTIONS: { value: Language; label: string }[] = [
 export function LanguageSelect({
   id,
   labelledBy,
+  align = "end",
 }: {
   id?: string;
   labelledBy?: string;
+  align?: "start" | "end";
 }) {
   const { language, languageError, setLanguage, t } = useI18n();
   const reactId = useId();
@@ -90,17 +92,16 @@ export function LanguageSelect({
   }
 
   return (
-    <div ref={rootRef} className="relative flex min-w-52 flex-col gap-1">
+    <div ref={rootRef} className="relative flex w-max max-w-full flex-col gap-1">
       <button
         id={buttonId}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        aria-labelledby={labelledBy}
-        aria-label={labelledBy ? undefined : t("lang.label")}
+        aria-label={fill(t("lang.current"), { language: current.label })}
         aria-describedby={errorId}
-        className="flex h-8 min-w-52 items-center justify-between gap-3 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-colors duration-150 hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex h-11 w-max max-w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors duration-150 hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         onClick={() => {
           setActive(language);
           setOpen((value) => !value);
@@ -117,7 +118,10 @@ export function LanguageSelect({
           aria-labelledby={labelledBy ?? buttonId}
           ref={listRef}
           tabIndex={-1}
-          className="absolute top-9 z-30 min-w-52 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+          className={cn(
+            "absolute top-full z-40 mt-1 w-max min-w-full rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md",
+            align === "end" ? "right-0" : "left-0",
+          )}
           onKeyDown={onListKey}
         >
           {OPTIONS.map((option) => {
@@ -129,7 +133,7 @@ export function LanguageSelect({
                   role="option"
                   aria-selected={selected}
                   className={cn(
-                    "flex w-full rounded-md px-2.5 py-2 text-left text-sm outline-none transition-colors duration-150 hover:bg-accent focus-visible:bg-accent",
+                    "flex min-h-11 w-full items-center rounded-md px-2.5 text-left text-sm outline-none transition-colors duration-150 hover:bg-accent focus-visible:bg-accent",
                     option.value === active && "bg-accent",
                     selected && "font-medium text-foreground",
                   )}

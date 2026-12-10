@@ -1,4 +1,5 @@
 import os
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -21,10 +22,24 @@ def database_url() -> str:
     return os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)
 
 
+_schema_ready = False
+_schema_lock = threading.Lock()
+
+
 @contextmanager
 def connect() -> Iterator[psycopg.Connection]:
+    global _schema_ready
     with psycopg.connect(database_url(), row_factory=dict_row) as conn:
-        ensure_schema(conn)
+        # Schema changes take exclusive locks. Running them on every request
+        # deadlocks with a concurrent asset update, so apply them once.
+        if not _schema_ready:
+            with _schema_lock:
+                if not _schema_ready:
+                    ensure_schema(conn)
+                    _schema_ready = True
+        # Promotion follows the current environment, so it stays per connection.
+        _promote_superuser(conn)
+        conn.commit()
         yield conn
 
 
@@ -203,8 +218,41 @@ def ensure_schema(conn: psycopg.Connection) -> None:
         )
         """
     )
+    for column, ddl in (
+        ("context", "jsonb"),
+        ("trader_action", "text"),
+        ("trader_rationale", "text"),
+        ("status", "text NOT NULL DEFAULT 'complete'"),
+        ("error", "text"),
+        ("updated_at", "timestamptz NOT NULL DEFAULT now()"),
+    ):
+        conn.execute(
+            f"ALTER TABLE analysis_run ADD COLUMN IF NOT EXISTS {column} {ddl}"
+        )
+    conn.execute("ALTER TABLE paper_trade ADD COLUMN IF NOT EXISTS analysis_id integer")
+    _ensure_paper_trade_analysis_fk(conn)
     _retarget_user_foreign_keys(conn)
     conn.commit()
+
+
+def _ensure_paper_trade_analysis_fk(conn: psycopg.Connection) -> None:
+    row = conn.execute(
+        """
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'paper_trade_analysis_id_fkey'
+        """
+    ).fetchone()
+    if row is not None:
+        return
+    conn.execute(
+        """
+        ALTER TABLE paper_trade
+        ADD CONSTRAINT paper_trade_analysis_id_fkey
+        FOREIGN KEY (analysis_id) REFERENCES analysis_run (id)
+        ON DELETE SET NULL
+        """
+    )
 
 
 def _drop_local_user_foreign_keys(conn: psycopg.Connection) -> bool:
